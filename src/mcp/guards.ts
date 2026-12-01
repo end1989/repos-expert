@@ -70,6 +70,31 @@ function readWithinLimits(absPath: string): Buffer {
 }
 
 /**
+ * A written document within the read caps, cut at a line boundary, ending with where it was
+ * cut and how to reach the rest. The docs are files too: a model, a hand edit or a
+ * prompt-injected repository decides how long one is, and a client's context window does not
+ * grow to fit. Under the caps, the text comes back exactly as written.
+ */
+export function capDocument(text: string, maxBytes: number = MAX_READ_BYTES): string {
+  const lines = text.split('\n');
+  if (lines.length > 1 && lines.at(-1) === '') lines.pop();
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes && lines.length <= MAX_READ_LINES) return text;
+  let bytes = 0;
+  let shown = 0;
+  while (shown < lines.length && shown < MAX_READ_LINES) {
+    const cost = Buffer.byteLength(lines[shown] ?? '', 'utf8') + 1;
+    if (bytes + cost > maxBytes) break;
+    bytes += cost;
+    shown++;
+  }
+  const head =
+    shown > 0
+      ? lines.slice(0, shown).join('\n')
+      : Buffer.from(text, 'utf8').subarray(0, maxBytes).toString('utf8');
+  return `${head}\n… cut at the ${Math.round(maxBytes / 1024)} KB read cap after line ${shown} of ${lines.length}. search_knowledge finds anything in the rest.`;
+}
+
+/**
  * Reads `absPath` from `startLine` (1-based, inclusive) to `endLine`, within the caps.
  * Cuts only at a line boundary, so "continue with startLine N" picks up exactly where
  * the text stopped.

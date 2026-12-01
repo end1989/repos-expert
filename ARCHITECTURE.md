@@ -142,9 +142,10 @@ subscription, an API key, Bedrock/Vertex, or a local model behind a proxy — an
 because a scheduled task inherits neither.
 
 **Caps exist because the client has a context window**: 100 search results, 2,000 lines or
-48 KB per file read (under the ~50,000 characters clients keep inline). They are not
-performance tuning. A capped result always says how to continue — the next `startLine`, or
-how to narrow a search — and search results come in path order, so the same query keeps
+48 KB per file read or written document (under the ~50,000 characters clients keep inline).
+They are not performance tuning. A capped result always says how to continue — the next
+`startLine`, `search_knowledge` for the rest of a document, or how to narrow a search — and
+search results come in path order, so the same query keeps
 the same 100.
 
 **A glob may only narrow.** ripgrep's `-g` overrides its ignore rules, so a client's

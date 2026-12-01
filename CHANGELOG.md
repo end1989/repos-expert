@@ -169,6 +169,12 @@ vetted. See the first two Security entries below, and SECURITY.md.
   requires the quarantine to name the README as the source of the claim (§2). The privacy
   grade's title says it checks email addresses, which is all it ever checked. EXPECTED.md
   §7 (honesty markers) is marked as read by a person, not graded.
+- **The read cap now covers the written docs too.** `get_repo_knowledge`,
+  `portfolio_overview` and the three resources returned a knowledge document whole: a
+  200 KB doc came back as 200 KB, though SECURITY.md said no single call could flood a
+  context window. Each is now cut at a line boundary at 2,000 lines or 48 KB (half each for
+  the two documents `portfolio_overview` returns), ending with where it was cut and that
+  `search_knowledge` finds the rest. A document under the cap comes back exactly as written.
 - `expert refresh` on a folder of copied-in repos — the workflow the docs lead with —
   printed FAILED and exited 1, because "nothing to sync" was reported as a failed sync. It
   is now a note; `expert sync` prints the same guidance and exits 0.

@@ -15,7 +15,13 @@ import {
 } from '../registry.js';
 import { searchText, listFiles } from '../rg.js';
 import { VERSION } from '../version.js';
-import { namesGitDir, resolveWithin, readFileCapped } from './guards.js';
+import {
+  MAX_READ_BYTES,
+  capDocument,
+  namesGitDir,
+  resolveWithin,
+  readFileCapped,
+} from './guards.js';
 
 export function text(t: string): { content: [{ type: 'text'; text: string }] } {
   return { content: [{ type: 'text', text: t }] };
@@ -192,7 +198,7 @@ async function repoDocText(cfg: ExpertConfig, repo: string, doc: RepoDoc): Promi
       `You can still read the code directly with search_code, find_files, and read_repo_file.`
     );
   }
-  return stalenessBanner(status) + content + provenanceFooter(status);
+  return stalenessBanner(status) + capDocument(content) + provenanceFooter(status);
 }
 
 function isRepoDoc(value: string): value is RepoDoc {
@@ -228,7 +234,7 @@ function registerResources(server: McpServer, cfg: ExpertConfig): void {
       const body =
         knowledgeFile(cfg, 'portfolio.md') ??
         '(portfolio.md not yet curated — run `expert curate --portfolio`)';
-      return markdown(uri, portfolioStalenessBanner(cfg, statuses) + body);
+      return markdown(uri, portfolioStalenessBanner(cfg, statuses) + capDocument(body));
     },
   );
 
@@ -244,8 +250,10 @@ function registerResources(server: McpServer, cfg: ExpertConfig): void {
     async (uri) =>
       markdown(
         uri,
-        knowledgeFile(cfg, 'cross-repo-map.md') ??
-          '(cross-repo-map.md not yet curated — run `expert curate --portfolio`)',
+        capDocument(
+          knowledgeFile(cfg, 'cross-repo-map.md') ??
+            '(cross-repo-map.md not yet curated — run `expert curate --portfolio`)',
+        ),
       ),
   );
 
@@ -365,14 +373,22 @@ export function createServer(cfg: ExpertConfig): McpServer {
       if (statuses.length === 0) return text(noReposHint(cfg));
       const stale = statuses.filter((s) => s.state === 'stale').map((s) => s.name);
       const uncurated = statuses.filter((s) => s.state === 'uncurated').map((s) => s.name);
+      // Two documents in one answer: each gets half the read cap.
+      const half = MAX_READ_BYTES / 2;
       const parts: string[] = [];
       parts.push(
-        knowledgeFile(cfg, 'portfolio.md') ??
-          '(portfolio.md not yet curated — run `expert curate --portfolio`)',
+        capDocument(
+          knowledgeFile(cfg, 'portfolio.md') ??
+            '(portfolio.md not yet curated — run `expert curate --portfolio`)',
+          half,
+        ),
       );
       parts.push(
-        knowledgeFile(cfg, 'cross-repo-map.md') ??
-          '(cross-repo-map.md not yet curated — run `expert curate --portfolio`)',
+        capDocument(
+          knowledgeFile(cfg, 'cross-repo-map.md') ??
+            '(cross-repo-map.md not yet curated — run `expert curate --portfolio`)',
+          half,
+        ),
       );
       parts.push(
         [

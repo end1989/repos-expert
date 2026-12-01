@@ -35,9 +35,9 @@ for changing it — for people and coding agents alike.
   `/^[A-Za-z0-9._-]+$/` (`isValidRepoName`) before they reach a path or a command line.
 - **`repos.txt` URLs go through a transport allowlist** (https, http, ssh, git, file,
   `user@host:path`). git's `ext::` transport runs a shell command.
-- **Caps are load-bearing.** 100 search results; 2,000 lines / 48 KB per file read; 30 s per
-  search. They exist because results land in a context window. Tighten freely; relax only
-  with a reason that accounts for that.
+- **Caps are load-bearing.** 100 search results; 2,000 lines / 48 KB per file read or
+  written doc; 30 s per search. They exist because results land in a context window.
+  Tighten freely; relax only with a reason that accounts for that.
 - **Failure is per-repo.** One repo failing is collected and reported; the batch continues.
   A failed sync does not stop curation. An empty folder produces instructions, not an error.
 - **`parseCuratedDocs` accepts only allowlisted filenames**, so `===FILE: ../evil.md===` in a
