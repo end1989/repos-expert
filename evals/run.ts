@@ -11,7 +11,7 @@
  * writes nothing outside a temp folder except the JSON report in evals/results/ (ignored by
  * git) and, for a release-grade run, a copy in evals/released/<commit>.json (tracked):
  * three trials or more, every required grade passed, and nothing uncommitted in what the
- * eval runs (evals/provenance.ts).
+ * eval runs (evals/provenance.ts, which fails closed).
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

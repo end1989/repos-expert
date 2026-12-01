@@ -260,8 +260,9 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 - **Release-grade eval results.** An eval report now says whether it is release-grade, and
   why not: three trials or more, every required grade passed in each, and no uncommitted
-  change to what the eval runs (`src`, `evals`, the fixture, the package files; an untracked
-  note elsewhere does not count). A release-grade report is also written to
+  change to what the eval runs — anything in the tree, untracked files and gitignored files
+  the eval would load included, except the documents, `docs/`, CI, tests and release
+  scripts. A release-grade report is also written to
   `evals/released/<commit>.json`, which git tracks, unlike `evals/results/`. The one earlier
   report came from a tree with uncommitted changes and was never committed.
 - **Run accounting.** Every repo curation records its cost, tokens, turns, duration and

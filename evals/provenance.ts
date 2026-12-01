@@ -10,20 +10,29 @@ import { execFileSync } from 'node:child_process';
 export const RELEASE_TRIALS = 3;
 
 /**
- * What the eval runs, in this repository: the source, the eval itself, the fixture, and what
- * decides the installed Agent SDK. Results already written to evals/released/ are output,
- * not input, and an untracked note elsewhere in the tree changes nothing that runs.
+ * What the eval runs, as a git pathspec: the whole tree, minus what it is known never to run.
+ * Fail closed: a file nobody thought of — a new folder, an .npmrc — counts until it is listed
+ * here. Left out: the documents at the top level and in agent-kit/ (the fixture's own README,
+ * which the curator reads, stays in), docs/, CI, the test suite, release scripts, and eval
+ * results, which are output.
  */
 export const CURATOR_INPUTS = [
-  'src',
-  'evals',
-  'agent-kit/test-fixture',
-  'package.json',
-  'package-lock.json',
-  'tsconfig.json',
-  'tsconfig.build.json',
+  '.',
+  ':(exclude,glob)*.md',
+  ':(exclude,glob)agent-kit/*.md',
+  ':(exclude)docs',
+  ':(exclude).github',
+  ':(exclude)tests',
+  ':(exclude)scripts',
   ':(exclude)evals/released',
 ] as const;
+
+/**
+ * Where a gitignored file would still be loaded by the eval. dist/ and node_modules/ are
+ * ignored too, but the eval runs src/ through tsx, and the Agent SDK it gets is recorded by
+ * version and pinned in package.json.
+ */
+const LOADED_FROM = ['src', 'evals', 'agent-kit/test-fixture', ':(exclude)evals/results'];
 
 export interface Verdict {
   releaseGrade: boolean;
@@ -39,7 +48,7 @@ export function releaseVerdict(run: {
   const reasons: string[] = [];
   if (run.dirty) {
     reasons.push(
-      'it ran with uncommitted changes to what the eval runs (src, evals, the fixture or the package files), so no commit describes it',
+      'it ran with uncommitted changes to what the eval runs, so no commit describes it',
     );
   }
   if (run.trials < RELEASE_TRIALS) {
@@ -50,15 +59,19 @@ export function releaseVerdict(run: {
 }
 
 /**
- * Whether anything the eval runs has uncommitted changes, untracked files included. git is
- * started by bare name with this repository as its working folder: the eval runs only from a
- * checkout of this project, never inside a repository it studies.
+ * Whether anything the eval runs has uncommitted changes: tracked, untracked, or gitignored
+ * where the eval would load it. git is started by bare name with this repository as its
+ * working folder: the eval runs only from a checkout of this project, never inside a
+ * repository it studies.
  */
 export function curatorInputsDirty(root: string): boolean {
-  const status = execFileSync(
-    'git',
-    ['status', '--porcelain', '--untracked-files=all', '--', ...CURATOR_INPUTS],
-    { cwd: root, encoding: 'utf8' },
-  );
-  return status.trim() !== '';
+  const status = (...args: string[]): string =>
+    execFileSync('git', ['status', '--porcelain', '--untracked-files=all', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+  if (status('--', ...CURATOR_INPUTS) !== '') return true;
+  return status('--ignored=matching', '--', ...LOADED_FROM)
+    .split('\n')
+    .some((line) => line.startsWith('!!'));
 }

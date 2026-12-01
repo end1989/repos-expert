@@ -61,6 +61,45 @@ describe('curatorInputsDirty', () => {
     expect(curatorInputsDirty(root)).toBe(true);
   });
 
+  it('fails closed: a change anywhere but the known non-inputs counts', () => {
+    const root = repo();
+    fs.mkdirSync(path.join(root, 'lib'));
+    fs.writeFileSync(path.join(root, 'lib', 'helper.ts'), 'export {};\n');
+    expect(curatorInputsDirty(root)).toBe(true);
+    fs.rmSync(path.join(root, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.npmrc'), 'ignore-scripts=true\n');
+    expect(curatorInputsDirty(root)).toBe(true);
+  });
+
+  it('ignores what the eval never runs: top-level docs, docs/, .github, tests', () => {
+    const root = repo();
+    for (const file of [
+      'CHANGELOG.md',
+      'docs/plan.md',
+      '.github/workflows/ci.yml',
+      'tests/a.test.ts',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), 'x\n');
+    }
+    expect(curatorInputsDirty(root)).toBe(false);
+  });
+
+  it("counts the fixture's own README, which the curator reads", () => {
+    const root = repo();
+    const readme = path.join(root, 'agent-kit', 'test-fixture', 'repos', 'orders-api', 'README.md');
+    fs.mkdirSync(path.dirname(readme), { recursive: true });
+    fs.writeFileSync(readme, '# orders-api\n');
+    expect(curatorInputsDirty(root)).toBe(true);
+  });
+
+  it('counts a gitignored file among the inputs, which the eval would load', () => {
+    const root = repo();
+    commitFile(root, '.gitignore', 'src/local.ts\n');
+    fs.writeFileSync(path.join(root, 'src', 'local.ts'), 'export const LOCAL = 1;\n');
+    expect(curatorInputsDirty(root)).toBe(true);
+  });
+
   it('is dirty when the lockfile changed, which can change the runtime', () => {
     const root = repo();
     commitFile(root, 'package-lock.json', '{}\n');
