@@ -32,7 +32,10 @@ export const CURATOR_INPUTS = [
  * ignored too, but the eval runs src/ through tsx, and the Agent SDK it gets is recorded by
  * version and pinned in package.json.
  */
-const LOADED_FROM = ['src', 'evals', 'agent-kit/test-fixture', ':(exclude)evals/results'];
+const LOADED_FROM = ['src', 'evals', 'agent-kit/test-fixture'];
+
+/** Gitignored output under LOADED_FROM: earlier reports. git lists the folder as one entry. */
+const isOutput = (p: string): boolean => p.startsWith('evals/results/');
 
 export interface Verdict {
   releaseGrade: boolean;
@@ -73,5 +76,5 @@ export function curatorInputsDirty(root: string): boolean {
   if (status('--', ...CURATOR_INPUTS) !== '') return true;
   return status('--ignored=matching', '--', ...LOADED_FROM)
     .split('\n')
-    .some((line) => line.startsWith('!!'));
+    .some((line) => line.startsWith('!! ') && !isOutput(line.slice(3)));
 }

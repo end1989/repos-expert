@@ -93,6 +93,14 @@ describe('curatorInputsDirty', () => {
     expect(curatorInputsDirty(root)).toBe(true);
   });
 
+  it('ignores earlier reports in the gitignored evals/results/, which are output', () => {
+    const root = repo();
+    commitFile(root, '.gitignore', 'evals/results/\n');
+    fs.mkdirSync(path.join(root, 'evals', 'results'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'evals', 'results', 'old.json'), '{}\n');
+    expect(curatorInputsDirty(root)).toBe(false);
+  });
+
   it('counts a gitignored file among the inputs, which the eval would load', () => {
     const root = repo();
     commitFile(root, '.gitignore', 'src/local.ts\n');
