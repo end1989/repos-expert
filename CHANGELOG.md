@@ -31,6 +31,13 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   submodule recursion and automatic gc/maintenance are off. (The Claude Code runtime starts
   its own git the same way. A runtime test now checks that it still does.) A clone never
   carried a remote's config, so only folders copied in were exposed.
+- **The search tools no longer follow a link out of a repository because of your ripgrep
+  config.** ripgrep reads extra flags from the file `RIPGREP_CONFIG_PATH` names, and the
+  MCP server passed it the environment it was launched from. With `--follow` there,
+  `search_code` and `find_files` searched and listed files outside the repository through a
+  link inside it; with `--hidden` or `--no-ignore`, files a search is documented never to
+  reach. ripgrep is now started with `--no-config`. (The curator already dropped the
+  variable.)
 - **The curator is now read-only in fact, and confined to the repository it studies.** It
   passed `allowedTools: ['Read', 'Glob', 'Grep']` with `permissionMode: 'bypassPermissions'`,
   which pre-approves those three but restricts nothing: the session also had Bash, Write,

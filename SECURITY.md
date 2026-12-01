@@ -91,7 +91,9 @@ Breaking any of these is a vulnerability we want to hear about.
    path from what it returns. A client's glob is matched against search results without
    regular expressions and can only narrow them — it never re-includes ignored, hidden or
    `.git` files (`src/rg.ts`, `src/glob.ts`); a file whose name holds a
-   line break is skipped, so it cannot pass part of its name off as a path. Excluded repos
+   line break is skipped, so it cannot pass part of its name off as a path. ripgrep is
+   started with `--no-config`, so a `RIPGREP_CONFIG_PATH` in the environment the server was
+   launched from (`--follow`, `--hidden`, `--no-ignore`) cannot widen a search. Excluded repos
    are absent from every tool, whatever the case of the name, however many there are.
    Paths over 4,096 characters are refused before they are resolved.
 4. **Every subprocess is started from an argument array, never through a shell**
