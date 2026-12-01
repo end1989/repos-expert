@@ -41,7 +41,7 @@ repos/<name>/          →  curator agent  →  knowledge/repos/<name>/*.md  →
 | --- | --- |
 | `src/config.ts` | Config shape, discovery order, and validation (a zod schema at the file boundary). |
 | `src/registry.ts` | The repo scan, `meta.json`, staleness (`fresh` / `stale` / `uncurated`), portfolio drift. |
-| `src/git.ts` | `git`/`gh` calls. Every argument validated; `execFile` with arrays; no credential prompts. |
+| `src/git.ts` | `git`/`gh` calls. Every argument validated; `execFile` with arrays; no credential prompts; a repository's own config cannot name a program for git to run (`GIT_HARDENING`). |
 | `src/rg.ts` | ripgrep, streamed and stopped at the 100-result cap; globs filter results and only narrow. |
 | `src/glob.ts` | The glob dialect shared by the refresh fast path and the search tools, matched without regular expressions so no pattern can backtrack. |
 | `src/paths.ts` | Path safety shared by the MCP guard and the curator's hook: containment (`isInside`), link-following resolution, the `.git` and Windows drive-relative checks; and `readTextFile` for files a person may have saved with a byte-order mark. |

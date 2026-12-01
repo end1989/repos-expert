@@ -101,7 +101,11 @@ Breaking any of these is a vulnerability we want to hear about.
    against the working folder anywhere (a Windows entry with no drive, such as `\tools`,
    against the working folder's drive); git runs inside the repositories being studied, so
    a `git.exe` committed to one would run in git's place. Queries and URLs are passed after
-   `--`, and a clone URL that starts with `-` is refused outright. git is told not to ask
+   `--`, and a clone URL that starts with `-` is refused outright. A repository's own
+   `.git` is not allowed to name programs for git to run: every git call is started with
+   settings that outrank it (`log.showSignature=false`, `core.fsmonitor=false`, hooks
+   pointed at the null device, `protocol.ext.allow=never`, …), so neither a `gpg.program`
+   in a copied-in repo's config nor a script in its `.git/hooks` runs. git is told not to ask
    for credentials (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`) and a network
    operation stops after 30 minutes; ssh's own questions — a key passphrase, an unknown
    host key — are ssh's, so unattended runs need an agent-loaded key and a known host
@@ -137,6 +141,12 @@ Said plainly, because a control is only useful if you know where it stops:
   curator may send them to the model provider, and `read_repo_file` will serve them (the
   search tools skip hidden and gitignored files; a direct read does not). Point both at
   folders you would show the assistant anyway.
+- **A copied-in `.git` is still trusted for the network.** A folder you copy into the
+  repos folder keeps its `.git/config`. expert overrides the settings that would run a
+  program when git reads history or updates a ref, but when `sync` pulls a repo listed in
+  `repos.txt`, git reaches its remote with that config's credential helper, `sshCommand`
+  and URL rewrites — settings a person relies on, so they are not overridden. Clone a
+  repository you did not create yourself rather than copying someone's working copy in.
 - **The curator's Glob lists names inside `.git`.** The runtime's Glob excludes no
   version-control folder, so a pattern such as `**/*` returns file names inside `.git`
   (branch names among them, which the prompt carries anyway). Contents stay out: Read and

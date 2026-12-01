@@ -21,6 +21,16 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   way instead of with where.exe, which also searches the working folder. Claude Code's own
   shell sets `NoDefaultCurrentDirectoryInExePath`, which hides this; a terminal, Task
   Scheduler or an MCP client may not set it.
+- **A studied repository's own `.git` no longer runs programs.** A folder copied into the
+  repos folder keeps its `.git/config` and `.git/hooks`, and git treats both as
+  instructions. With `log.showSignature=true` and `gpg.program` set, the `git log` that
+  `curate` and `refresh` run for the prompt started that program as the user. `sync`'s
+  pull and reset ran the repo's `reference-transaction` and `post-merge` hooks. Every git
+  call now starts with settings that outrank the repository's own: signatures are not
+  checked, fsmonitor is off, hooks point at the null device, and the `ext::` transport,
+  submodule recursion and automatic gc/maintenance are off. (The Claude Code runtime starts
+  its own git the same way. A runtime test now checks that it still does.) A clone never
+  carried a remote's config, so only folders copied in were exposed.
 - **The curator is now read-only in fact, and confined to the repository it studies.** It
   passed `allowedTools: ['Read', 'Glob', 'Grep']` with `permissionMode: 'bypassPermissions'`,
   which pre-approves those three but restricts nothing: the session also had Bash, Write,
