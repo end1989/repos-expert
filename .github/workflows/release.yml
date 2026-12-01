@@ -9,6 +9,8 @@ name: Release
 #
 # Cut a release with:   npm version patch   &&   git push --follow-tags
 # (`npm version` bumps package.json, commits, and tags; the tag push triggers this.)
+# First commit a release-grade eval result for the code being released: see AGENTS.md,
+# "Publishing".
 
 on:
   push:
@@ -79,6 +81,13 @@ jobs:
 
       - run: npm ci
       - run: npm run check
+
+      # What the curator writes is known only from its eval. A committed, release-grade result
+      # (evals/released/<sha>.json, written by `npm run eval -- --trials 3` on a clean checkout)
+      # must cover this commit: its commit in this history, and nothing the eval runs changed
+      # since but version numbers. evals/provenance.ts, findReleaseEvidence.
+      - name: a release-grade eval result covers this commit
+        run: npx tsx evals/release-check.ts "$GITHUB_SHA"
 
       # Everything the release needs is built before the publish, which cannot be undone:
       # a step that fails here stops the job while nothing has shipped. Both files go to

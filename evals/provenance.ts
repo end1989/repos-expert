@@ -78,3 +78,134 @@ export function curatorInputsDirty(root: string): boolean {
     .split('\n')
     .some((line) => line.startsWith('!! ') && !isOutput(line.slice(3)));
 }
+
+export interface Evidence {
+  ok: boolean;
+  message: string;
+}
+
+const HOW_TO_MAKE_ONE =
+  'Run `npm run eval -- --trials 3` on a clean checkout of what you are releasing, and commit the evals/released/<sha>.json it writes.';
+
+const git = (root: string, ...args: string[]): string =>
+  execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Why a recorded result is not release-grade, checked from its trials rather than its flag. */
+function notReleaseGrade(r: Record<string, unknown>): string | null {
+  if (r.releaseGrade !== true) return 'it is not marked release-grade';
+  if (r.dirty !== false) return 'it ran with uncommitted changes';
+  const trials = Array.isArray(r.results) ? r.results : [];
+  if (typeof r.trials !== 'number' || r.trials < RELEASE_TRIALS || trials.length < RELEASE_TRIALS) {
+    return `it has fewer than ${RELEASE_TRIALS} trials`;
+  }
+  const passed = trials.every(
+    (t) =>
+      isRecord(t) &&
+      t.error === undefined &&
+      Array.isArray(t.grades) &&
+      t.grades.length > 0 &&
+      t.grades.every((g) => isRecord(g) && (g.required !== true || g.pass === true)),
+  );
+  return passed ? null : 'a required grade failed, or a trial did not finish';
+}
+
+/** package.json or package-lock.json without the version fields `npm version` rewrites. */
+function withoutVersions(text: string): string {
+  try {
+    const doc: unknown = JSON.parse(text);
+    if (!isRecord(doc)) return text;
+    delete doc.version;
+    const packages = doc.packages;
+    if (isRecord(packages) && isRecord(packages[''])) delete packages[''].version;
+    return JSON.stringify(doc);
+  } catch {
+    return text;
+  }
+}
+
+/** What the eval runs that differs between `from` and `to`, a version bump aside. */
+function changedInputs(root: string, from: string, to: string): string[] {
+  const names = git(root, 'diff', '--name-only', from, to, '--', ...CURATOR_INPUTS)
+    .split('\n')
+    .filter((n) => n.length > 0);
+  return names.filter((name) => {
+    if (name !== 'package.json' && name !== 'package-lock.json') return true;
+    const at = (ref: string): string => {
+      try {
+        return git(root, 'show', `${ref}:${name}`);
+      } catch {
+        return '';
+      }
+    };
+    return withoutVersions(at(from)) !== withoutVersions(at(to));
+  });
+}
+
+/**
+ * Whether a committed, release-grade eval result covers the code at `ref`: one in
+ * evals/released/ at `ref`, for a commit in `ref`'s history, with nothing the eval runs
+ * changed since but version numbers.
+ */
+export function findReleaseEvidence(root: string, ref: string): Evidence {
+  let files: string[];
+  try {
+    files = git(root, 'ls-tree', '--name-only', `${ref}:evals/released`)
+      .split('\n')
+      .filter((f) => /^[0-9a-f]{40}\.json$/.test(f));
+  } catch {
+    files = [];
+  }
+  if (files.length === 0) {
+    return {
+      ok: false,
+      message: `No eval result is recorded in evals/released/. ${HOW_TO_MAKE_ONE}`,
+    };
+  }
+  const refused: string[] = [];
+  for (const file of files) {
+    const commit = file.replace(/\.json$/, '');
+    let recorded: unknown;
+    try {
+      recorded = JSON.parse(git(root, 'show', `${ref}:evals/released/${file}`));
+    } catch {
+      refused.push(`${commit.slice(0, 7)}: unreadable`);
+      continue;
+    }
+    if (!isRecord(recorded) || recorded.commit !== commit) {
+      refused.push(`${commit.slice(0, 7)}: its commit field does not match its name`);
+      continue;
+    }
+    const why = notReleaseGrade(recorded);
+    if (why !== null) {
+      refused.push(`${commit.slice(0, 7)}: ${why}`);
+      continue;
+    }
+    try {
+      git(root, 'merge-base', '--is-ancestor', commit, ref);
+    } catch {
+      refused.push(`${commit.slice(0, 7)}: not in the history of ${ref}`);
+      continue;
+    }
+    const changed = changedInputs(root, commit, ref);
+    if (changed.length > 0) {
+      refused.push(`${commit.slice(0, 7)}: changed since — ${changed.join(', ')}`);
+      continue;
+    }
+    return {
+      ok: true,
+      message: `The eval result for ${commit.slice(0, 7)} covers ${ref}: release-grade, and nothing the eval runs has changed since but version numbers.`,
+    };
+  }
+  return {
+    ok: false,
+    message: `No recorded eval result covers ${ref}:\n  ${refused.join('\n  ')}\n${HOW_TO_MAKE_ONE}`,
+  };
+}
