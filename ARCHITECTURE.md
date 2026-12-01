@@ -179,12 +179,15 @@ measured with thresholds (`npm run test:coverage`).
 
 `npm run test:runtime` starts the real Claude Code runtime the Agent SDK bundles, through
 the curator's own runner and prompt builder, against a fake Messages API on 127.0.0.1. The
-fake model asks for reads outside the repository and into `.git`, the prompt carries
-`@path` mentions, and the studied repository carries its own `CLAUDE.md`, hooks and MCP
-server. The test fails if anything planted outside the allowed area reaches a request, or
-if any of the repository's configuration is loaded. A control session, with the hook
-removed and the other protections switched off, shows every attack succeeds and every
-planted configuration that this runtime can load is loaded; a corpus of Grep globs is judged
+fake model asks for reads outside the repository and into `.git`, and for Bash and Write;
+the prompt carries `@path` mentions, and the studied repository carries its own
+`CLAUDE.md`, hooks and MCP server. The test fails if anything planted outside the allowed
+area reaches a request, if Bash or Write runs, or if any of the repository's configuration
+is loaded. Bash and Write are also tried against each of the two layers alone — the tool
+set with `dontAsk` and no hook, then the hook with every tool and the permission bypass —
+and each must refuse them. A control session, with the hook removed, every tool and the
+bypass 0.1.14 ran with, and the other protections switched off, shows every attack succeeds
+and every planted configuration that this runtime can load is loaded; a corpus of Grep globs is judged
 by the ripgrep inside the runtime. It spends no tokens; CI runs it on Linux, macOS and
 Windows.
 
