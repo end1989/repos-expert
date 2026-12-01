@@ -16,10 +16,35 @@ interface RunOptions {
 const found = new Map<string, string>();
 
 /**
+ * Settings that outrank a repository's own .git/config, given to every git call. A clone
+ * never carries its remote's config, but a folder copied into the repos folder keeps its
+ * .git, and git reads that file as instructions: `log.showSignature` with `gpg.program`
+ * runs a program on every signed commit `git log` shows, `core.fsmonitor` names one for
+ * index refreshes, and .git/hooks (or `core.hooksPath`) holds scripts git runs when a pull
+ * or reset updates a ref. The Claude Code runtime starts its own git the same way.
+ */
+export const GIT_HARDENING: readonly string[] = [
+  '-c',
+  'log.showSignature=false',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  `core.hooksPath=${process.platform === 'win32' ? 'NUL' : '/dev/null'}`,
+  '-c',
+  'protocol.ext.allow=never',
+  '-c',
+  'submodule.recurse=false',
+  '-c',
+  'gc.auto=0',
+  '-c',
+  'maintenance.auto=false',
+];
+
+/**
  * Runs git or gh by its full path. By bare name a program is looked for first in the working
  * folder, on Windows — and git runs inside the repositories being studied, where a committed
  * git.exe would run in its place (see which.ts). Missing from PATH, a program fails as its
- * bare name would have.
+ * bare name would have. git also gets GIT_HARDENING, ahead of the command.
  */
 async function run(
   program: 'git' | 'gh',
@@ -36,7 +61,8 @@ async function run(
     found.set(program, located);
     file = located;
   }
-  return execFileAsync(file, args, { ...options, encoding: 'utf8' });
+  const argv = program === 'git' ? [...GIT_HARDENING, ...args] : args;
+  return execFileAsync(file, argv, { ...options, encoding: 'utf8' });
 }
 
 /**
