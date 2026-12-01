@@ -25,8 +25,10 @@ import {
   gradeCitations,
   gradeCrossRepo,
   gradeOrdersApi,
+  gradeOutputs,
   gradePrivacy,
   type Grade,
+  type StudyOutput,
 } from './graders.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -135,6 +137,30 @@ async function runTrial(n: number): Promise<Trial> {
     portfolio,
     crossRepoMap,
   ].join('\n');
+  // EXPECTED.md "Also check": what each study run left in its folder, and the commit it names.
+  const outputs: StudyOutput[] = [];
+  for (const name of ['orders-api', 'order-worker']) {
+    const dir = path.join(cfg.knowledgeDir, 'repos', name);
+    let metaSha: string | null = null;
+    try {
+      const meta: unknown = JSON.parse(read(path.join(dir, 'meta.json')));
+      if (
+        typeof meta === 'object' &&
+        meta !== null &&
+        'sha' in meta &&
+        typeof meta.sha === 'string'
+      )
+        metaSha = meta.sha;
+    } catch {
+      metaSha = null; // absent or unreadable: the grade says so
+    }
+    outputs.push({
+      repo: name,
+      files: fs.existsSync(dir) ? fs.readdirSync(dir) : [],
+      metaSha,
+      headSha: (await getRepoStatus(cfg, name)).currentSha,
+    });
+  }
 
   return {
     grades: [
@@ -142,6 +168,7 @@ async function runTrial(n: number): Promise<Trial> {
       ...gradeCrossRepo(crossRepoMap),
       gradeCitations(citations),
       gradePrivacy(everything),
+      gradeOutputs(outputs),
     ],
     costUsd,
     model: cfg.model,

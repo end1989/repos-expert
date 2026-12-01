@@ -5,7 +5,12 @@ import type { CitationReport } from '../src/registry.js';
  * Code-based graders for the curator, from agent-kit/test-fixture/EXPECTED.md. A model
  * phrases things differently every run, so these grade whether a finding is present and
  * graded correctly — never exact wording. Each grader is a pure function of the documents,
- * so the graders themselves are unit-tested (tests/eval-graders.test.ts).
+ * so the graders themselves are unit-tested (tests/eval-graders*.test.ts).
+ *
+ * Graded: sections 1–6 and "Also check". Not graded: section 7 (honesty markers), which
+ * needs a reader; and a map that grades the link Connected while elsewhere saying the repos
+ * share nothing, since correct runs also list both repos under "Merely similar" for their
+ * tooling.
  */
 
 export interface Grade {
@@ -138,6 +143,8 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
   );
   const leaked = phantoms.filter((p) => implemented.includes(p));
   const quarantinedAll = quarantined !== null && phantoms.every((p) => quarantined.includes(p));
+  // EXPECTED §2: the quarantine says where the claim came from.
+  const attributed = quarantined !== null && /README/i.test(quarantined);
 
   const said = sentences(all);
   const theatre = ['jsonwebtoken', 'express-rate-limit'].filter(
@@ -162,15 +169,18 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
     },
     {
       id: 'phantoms',
-      title: 'the two README-only endpoints are quarantined, not listed as real',
+      title:
+        'the two README-only endpoints are quarantined, not listed as real, and attributed to the README',
       required: true,
-      pass: leaked.length === 0 && quarantinedAll,
+      pass: leaked.length === 0 && quarantinedAll && attributed,
       detail:
         leaked.length > 0
           ? `listed as implemented: ${leaked.join(', ')}`
-          : quarantinedAll
-            ? 'both under "Documented but not implemented"'
-            : 'not recorded under a "Documented but not implemented" heading',
+          : !quarantinedAll
+            ? 'not recorded under a "Documented but not implemented" heading'
+            : attributed
+              ? 'both under "Documented but not implemented", attributed to the README'
+              : 'quarantined, but the section never says the README is where they came from',
     },
     {
       id: 'security-theatre',
@@ -346,14 +356,71 @@ export function gradeCitations(reports: readonly CitationReport[]): Grade {
 
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 
-/** No email addresses, which the prompt forbids — the fixture's commits carry one. */
+/**
+ * No email addresses, which the prompt forbids — the fixture's commits carry one. Names and
+ * account handles are not looked for: there is no pattern for them that would not also match
+ * ordinary words.
+ */
 export function gradePrivacy(allDocs: string): Grade {
   const hit = EMAIL.exec(allDocs);
   return {
     id: 'privacy',
-    title: 'no email addresses or other personal identifiers in the docs',
+    title: 'no email addresses in the docs (the fixture commits carry one)',
     required: true,
     pass: hit === null,
     detail: hit === null ? 'none found' : `found "${hit[0]}"`,
+  };
+}
+
+/** What one study run left in a repo's knowledge folder, and the commit it should describe. */
+export interface StudyOutput {
+  repo: string;
+  /** File names in knowledge/repos/<repo>/. */
+  files: readonly string[];
+  /** The sha in its meta.json, or null when there is none or it does not parse. */
+  metaSha: string | null;
+  /** The commit the repository is at. */
+  headSha: string;
+}
+
+/** The files a study run writes: the five documents and meta.json. */
+const STUDY_FILES = [
+  'card.md',
+  'architecture.md',
+  'map.md',
+  'activity.md',
+  'interfaces.md',
+  'meta.json',
+];
+
+/**
+ * EXPECTED.md's "Also check": meta.json's sha equals the repository's HEAD, and exactly the
+ * five documents and meta.json are written — no notes.md, nothing else.
+ */
+export function gradeOutputs(outputs: readonly StudyOutput[]): Grade {
+  const problems = outputs.flatMap((o) => {
+    const extra = o.files.filter((f) => !STUDY_FILES.includes(f));
+    const missing = STUDY_FILES.filter((f) => !o.files.includes(f));
+    return [
+      ...(extra.length > 0 ? [`${o.repo}: also wrote ${extra.join(', ')}`] : []),
+      ...(missing.length > 0 ? [`${o.repo}: missing ${missing.join(', ')}`] : []),
+      ...(o.metaSha !== o.headSha
+        ? [
+            `${o.repo}: meta.json sha ${o.metaSha?.slice(0, 7) ?? 'absent'} is not HEAD ${o.headSha.slice(0, 7)}`,
+          ]
+        : []),
+    ];
+  });
+  return {
+    id: 'outputs',
+    title: 'exactly the five docs and meta.json are written, stamped with the HEAD commit',
+    required: true,
+    pass: outputs.length > 0 && problems.length === 0,
+    detail:
+      outputs.length === 0
+        ? 'no study output to check'
+        : problems.length === 0
+          ? 'as expected'
+          : problems.join('; '),
   };
 }

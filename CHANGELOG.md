@@ -152,6 +152,12 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   that calls the link an import or a package dependency does not count. These cases are
   regression tests (`tests/eval-graders-adversarial.test.ts`), next to answers real runs
   phrase differently that must still pass; the four real maps are graded as before.
+- **The eval now grades what EXPECTED.md requires beyond the findings.** A new required
+  grade, `outputs`, checks that each study run wrote exactly the five documents and
+  `meta.json` (no `notes.md`), stamped with the repository's HEAD. `phantoms` now also
+  requires the quarantine to name the README as the source of the claim (§2). The privacy
+  grade's title says it checks email addresses, which is all it ever checked. EXPECTED.md
+  §7 (honesty markers) is marked as read by a person, not graded.
 - `expert refresh` on a folder of copied-in repos — the workflow the docs lead with —
   printed FAILED and exited 1, because "nothing to sync" was reported as a failed sync. It
   is now a note; `expert sync` prints the same guidance and exits 0.
