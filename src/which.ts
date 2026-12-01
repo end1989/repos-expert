@@ -5,7 +5,8 @@ import type { EnvLike } from './provider.js';
 /**
  * Where a program is: found in the absolute folders on PATH, and never in the working folder.
  * Started by bare name, a program is looked for on Windows in the working folder before PATH,
- * and a relative PATH entry is read against the working folder on every platform. This tool
+ * and a relative PATH entry is read against the working folder on every platform, as a
+ * Windows entry with no drive (\tools) is against its drive. This tool
  * runs git inside the repositories it studies, so a git.exe committed to one would run in
  * git's place, as the user. Programs are found here instead, and started by their full path.
  *
@@ -25,6 +26,8 @@ export function findOnPath(
   for (const entry of (env.PATH ?? env.Path ?? '').split(path.delimiter)) {
     const dir = entry.trim().replace(/^"(.*)"$/, '$1');
     if (dir.length === 0 || !path.isAbsolute(dir)) continue;
+    // Windows calls \tools absolute, but starts \tools\git.exe on the working folder's drive.
+    if (windows && path.parse(dir).root.length === 1) continue;
     for (const suffix of suffixes) {
       const candidate = path.join(dir, `${name}${suffix}`);
       if (isProgram(candidate, windows)) return candidate;

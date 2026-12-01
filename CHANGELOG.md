@@ -16,8 +16,9 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   `status`, `curate`, `refresh`, and the MCP server's `list_repos`, which an AI client calls
   on its own. Its output also went into the curator's prompt. git and gh are now found in
   the absolute folders on PATH and started by their full path (relative PATH entries are
-  skipped too, on every platform). `doctor` finds programs the same way instead of with
-  where.exe, which also searches the working folder. Claude Code's own shell sets
+  skipped too, on every platform, and so on Windows are entries with no drive, such as
+  `\tools`, which run from the working folder's drive). `doctor` finds programs the same
+  way instead of with where.exe, which also searches the working folder. Claude Code's own shell sets
   `NoDefaultCurrentDirectoryInExePath`, which hides this; a terminal, Task Scheduler or
   an MCP client may not set it.
 - **The curator is now read-only in fact, and confined to the repository it studies.** It

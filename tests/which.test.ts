@@ -41,6 +41,26 @@ describe('findOnPath', () => {
     }
   });
 
+  it.runIf(win)('skips a PATH entry rooted without a drive, as \\tools is', () => {
+    // Windows starts \tools\git.exe from the working folder's drive, not the drive it was
+    // found on: with a studied repository on D: as the working folder, D:\tools\git.exe runs.
+    const bin = makeTempDir('which-driveless-');
+    plantProgram(bin, 'tool');
+    const real = makeTempDir('which-bin-');
+    const program = plantProgram(real, 'tool');
+    const rootless = bin.slice(path.parse(bin).root.length - 1);
+    const previous = process.cwd();
+    process.chdir(bin); // the entry is then on the current drive, so a lookup would find it
+    try {
+      expect(fs.existsSync(path.join(rootless, exe('tool')))).toBe(true);
+      const sep = path.delimiter;
+      const entries = [rootless, rootless.replace(/\\/g, '/'), real].join(sep);
+      expect(findOnPath('tool', { PATH: entries })).toBe(program);
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
   it('reads a quoted PATH entry, as Windows writes one with spaces', () => {
     const bin = makeTempDir('which spaced-');
     const program = plantProgram(bin, 'tool');

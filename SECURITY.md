@@ -98,7 +98,8 @@ Breaking any of these is a vulnerability we want to hear about.
    (`execFile` and `spawn`; nothing sets `shell: true`), **and by its full path**, found
    only in the absolute folders on PATH (`src/which.ts`). Started by bare name, a program is
    looked for on Windows in the working folder first, and a relative PATH entry is read
-   against the working folder anywhere; git runs inside the repositories being studied, so
+   against the working folder anywhere (a Windows entry with no drive, such as `\tools`,
+   against the working folder's drive); git runs inside the repositories being studied, so
    a `git.exe` committed to one would run in git's place. Queries and URLs are passed after
    `--`, and a clone URL that starts with `-` is refused outright. git is told not to ask
    for credentials (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`) and a network
