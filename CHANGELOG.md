@@ -18,9 +18,9 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   the absolute folders on PATH and started by their full path (relative PATH entries are
   skipped too, on every platform, and so on Windows are entries with no drive, such as
   `\tools`, which run from the working folder's drive). `doctor` finds programs the same
-  way instead of with where.exe, which also searches the working folder. Claude Code's own shell sets
-  `NoDefaultCurrentDirectoryInExePath`, which hides this; a terminal, Task Scheduler or
-  an MCP client may not set it.
+  way instead of with where.exe, which also searches the working folder. Claude Code's own
+  shell sets `NoDefaultCurrentDirectoryInExePath`, which hides this; a terminal, Task
+  Scheduler or an MCP client may not set it.
 - **The curator is now read-only in fact, and confined to the repository it studies.** It
   passed `allowedTools: ['Read', 'Glob', 'Grep']` with `permissionMode: 'bypassPermissions'`,
   which pre-approves those three but restricts nothing: the session also had Bash, Write,
