@@ -8,7 +8,10 @@
  *
  * This spends model tokens (two small repos and a portfolio pass per trial — cents, not
  * dollars, with a per-run cap). It needs Claude Code signed in or ANTHROPIC_API_KEY. It
- * writes nothing outside a temp folder except the JSON report in evals/results/.
+ * writes nothing outside a temp folder except the JSON report in evals/results/ (ignored by
+ * git) and, for a release-grade run, a copy in evals/released/<commit>.json (tracked):
+ * three trials or more, every required grade passed, and nothing uncommitted in what the
+ * eval runs (evals/provenance.ts).
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,6 +24,7 @@ import { checkCitations } from '../src/curator/citations.js';
 import { curatePortfolio, curateRepo } from '../src/curator/curator.js';
 import { CuratorError } from '../src/curator/errors.js';
 import { getRepoStatus, type CitationReport } from '../src/registry.js';
+import { curatorInputsDirty, releaseVerdict } from './provenance.js';
 import {
   gradeCitations,
   gradeCrossRepo,
@@ -189,7 +193,8 @@ function provenance(): { commit: string; dirty: boolean; agentSdk: string } {
     typeof manifest.version === 'string'
       ? manifest.version
       : 'unknown';
-  return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain') !== '', agentSdk };
+  // dirty: uncommitted changes to what the eval runs, not to anything in the tree.
+  return { commit: git('rev-parse', 'HEAD'), dirty: curatorInputsDirty(ROOT), agentSdk };
 }
 
 // Taken before the trials: it describes the code that ran, whatever is edited meanwhile.
@@ -219,9 +224,20 @@ for (const [i, t] of results.entries())
 const spent = results.reduce((s, t) => s + t.costUsd, 0);
 console.log(`\n  spent about $${spent.toFixed(2)} (the agent runtime's estimate)`);
 
+const verdict = releaseVerdict({ dirty: ranAt.dirty, trials, failedRequired });
+const body = JSON.stringify({ ...ranAt, trials, ...verdict, results }, null, 2);
 const outDir = path.join(ROOT, 'evals', 'results');
 fs.mkdirSync(outDir, { recursive: true });
 const report = path.join(outDir, `${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-fs.writeFileSync(report, JSON.stringify({ ...ranAt, trials, results }, null, 2));
-console.log(`  report: ${path.relative(ROOT, report)}\n`);
+fs.writeFileSync(report, body);
+console.log(`  report: ${path.relative(ROOT, report)}`);
+if (verdict.releaseGrade) {
+  // Tracked, unlike evals/results/: a release looks for one of these for the code it ships.
+  const released = path.join(ROOT, 'evals', 'released', `${ranAt.commit}.json`);
+  fs.mkdirSync(path.dirname(released), { recursive: true });
+  fs.writeFileSync(released, `${body}\n`);
+  console.log(`  release-grade: commit ${path.relative(ROOT, released)} to record it\n`);
+} else {
+  console.log(`  not release-grade: ${verdict.reasons.join('; ')}\n`);
+}
 process.exitCode = failedRequired ? 1 : 0;

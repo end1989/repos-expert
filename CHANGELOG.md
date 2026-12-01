@@ -258,6 +258,12 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ### Added
 
+- **Release-grade eval results.** An eval report now says whether it is release-grade, and
+  why not: three trials or more, every required grade passed in each, and no uncommitted
+  change to what the eval runs (`src`, `evals`, the fixture, the package files; an untracked
+  note elsewhere does not count). A release-grade report is also written to
+  `evals/released/<commit>.json`, which git tracks, unlike `evals/results/`. The one earlier
+  report came from a tree with uncommitted changes and was never committed.
 - **Run accounting.** Every repo curation records its cost, tokens, turns, duration and
   session id in that repo's `meta.json` (the portfolio pass in `portfolio-meta.json`);
   batches print each repo's cost, time and turns, and the total cost. The cost covers every
