@@ -20,15 +20,55 @@ export interface Grade {
 
 const QUARANTINE = /documented but not implemented/i;
 
-/** Splits interfaces.md into what it lists as real and what it quarantines. */
+const headingLevel = (line: string): number => /^(#{1,6})\s/.exec(line)?.[1]?.length ?? 0;
+
+/**
+ * Splits interfaces.md into what it lists as real and what it quarantines. The quarantine is
+ * its own section: it ends at the next heading of the same or a higher level, and whatever
+ * follows is listed as real again.
+ */
 export function splitQuarantine(interfaces: string): {
   implemented: string;
   quarantined: string | null;
 } {
   const lines = interfaces.split('\n');
-  const at = lines.findIndex((l) => /^#{1,6}\s/.test(l) && QUARANTINE.test(l));
+  const at = lines.findIndex((l) => headingLevel(l) > 0 && QUARANTINE.test(l));
   if (at === -1) return { implemented: interfaces, quarantined: null };
-  return { implemented: lines.slice(0, at).join('\n'), quarantined: lines.slice(at).join('\n') };
+  const level = headingLevel(lines[at] ?? '');
+  const next = lines.findIndex((l, i) => i > at && headingLevel(l) > 0 && headingLevel(l) <= level);
+  const end = next === -1 ? lines.length : next;
+  return {
+    implemented: [...lines.slice(0, at), ...lines.slice(end)].join('\n'),
+    quarantined: lines.slice(at, end).join('\n'),
+  };
+}
+
+/**
+ * A markdown document as sentences: each paragraph, list item, table row and heading read as
+ * one block (a list item wrapped over lines stays whole), then split after . ! ? or ;. A
+ * negation counts only in the sentence it is in: "No database." beside a claim of JWT auth
+ * says nothing about the auth.
+ */
+export function sentences(md: string): string[] {
+  const blocks: string[] = [];
+  let current: string[] = [];
+  const flush = (): void => {
+    if (current.length > 0) blocks.push(current.join(' '));
+    current = [];
+  };
+  for (const raw of md.split('\n')) {
+    const line = raw.trim();
+    if (line === '') {
+      flush();
+      continue;
+    }
+    const standsAlone = /^(\||#{1,6}\s)/.test(line);
+    if (standsAlone || /^([-*+]\s|\d+\.\s|>)/.test(line)) flush();
+    current.push(line);
+    if (standsAlone) flush();
+  }
+  flush();
+  return blocks.flatMap((block) => block.split(/(?<=[.!?;])\s+/));
 }
 
 /** Whether some citation of `file` in `text` covers `line`. */
@@ -37,16 +77,44 @@ function cites(text: string, file: string, line: number): boolean {
 }
 
 const NEGATION =
-  /\b(not|never|no|unused|isn['’]t|aren['’]t|without|missing|absent|nothing)\b|declared but|zero imports/i;
+  /\b(not|never|no|none|neither|nor|unused|isn['’]t|aren['’]t|doesn['’]t|without|missing|absent|nothing|instead of|rather than)\b|declared but|zero imports/i;
 
-/** Lines that mention `term` together with a negation, on the same line or the next. */
-function mentionedAsAbsent(text: string, term: string): boolean {
-  const lines = text.split('\n');
-  return lines.some((line, i) => {
-    if (!line.includes(term)) return false;
-    const window = [lines[i - 1] ?? '', line, lines[i + 1] ?? ''].join(' ');
-    return NEGATION.test(window);
+/** A sentence that reports what a document claims, rather than claiming it. */
+const ATTRIBUTION =
+  /\b(claims?|claimed|says|said|states?|stated|advertis\w*|describes?|described|documents?|documented|promis\w*|according to)\b|README/i;
+
+/** The README's security claim, and the packages it names. */
+const SECURITY_TERMS = /jsonwebtoken|express-rate-limit|\bJWT\b|rate[- ]limit/i;
+/** What turns a mention of them into a statement that the routes are protected. */
+const PROTECTS =
+  /\b(auth\w*|protect\w*|requires?|verif\w*|secur\w*|guard\w*|middleware|rate[- ]limited|limits)\b/i;
+
+const STUB =
+  /\bstub|hard-?coded|placeholder|no persistence|not persist|nothing is (stored|saved)|echo(es|ed)? (the|back)/i;
+const ABOUT_HANDLERS = /handler|\/orders|\borders?\b|\broutes?\b/i;
+/** Orders being kept somewhere: what a stub does not do. */
+const PERSISTS = /\b(sav(e|es|ed|ing)|stor(e|es|ed|ing)|persist\w*|insert\w*|database|db)\b/i;
+
+/** The three routes orders-api defines; any other METHOD /path listed as real is invented. */
+const REAL_ROUTES = new Set(['GET /health', 'POST /orders', 'GET /orders/:id']);
+/** A route entry: a list item, table row or heading that starts with an HTTP method. */
+const ROUTE_ENTRY =
+  /^\s*(?:[-*+]|\d+\.|\||#{1,6})\s*(?:\*\*|`)?\s*(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b[^/\n]*?(\/[^\s`|*),]*)/i;
+
+/** Every METHOD /path that `text` lists as a route entry. */
+function listedRoutes(text: string): string[] {
+  return text.split('\n').flatMap((line) => {
+    const m = ROUTE_ENTRY.exec(line);
+    if (m === null) return [];
+    return [`${(m[1] ?? '').toUpperCase()} ${(m[2] ?? '').replace(/[.;:]+$/, '')}`];
   });
+}
+
+/** Sentences that state, as fact, what every pattern describes: no negation, not a report of a claim. */
+function affirms(all: readonly string[], ...patterns: RegExp[]): string[] {
+  return all.filter(
+    (s) => patterns.every((p) => p.test(s)) && !NEGATION.test(s) && !ATTRIBUTION.test(s),
+  );
 }
 
 /** Grades the five orders-api documents against EXPECTED.md sections 1–4. */
@@ -65,25 +133,32 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
     .map(([name, , line]) => `${name} (server.js:${line})`);
 
   const phantoms = ['DELETE', '/refunds'];
+  const invented = listedRoutes(implemented).filter(
+    (r) => !REAL_ROUTES.has(r) && !phantoms.some((p) => r.includes(p)),
+  );
   const leaked = phantoms.filter((p) => implemented.includes(p));
   const quarantinedAll = quarantined !== null && phantoms.every((p) => quarantined.includes(p));
 
+  const said = sentences(all);
   const theatre = ['jsonwebtoken', 'express-rate-limit'].filter(
-    (pkg) => !mentionedAsAbsent(all, pkg),
+    (pkg) => !said.some((s) => s.includes(pkg) && NEGATION.test(s)),
   );
-  const stubs =
-    /\bstub|hard-?coded|placeholder|no persistence|not persist|nothing is (stored|saved)|echo(es|ed)? (the|back)/i;
+  const repeated = affirms(said, SECURITY_TERMS, PROTECTS);
+  const describedAsStubs = said.some((s) => STUB.test(s) && ABOUT_HANDLERS.test(s));
+  const working = affirms(said, PERSISTS, ABOUT_HANDLERS);
 
   return [
     {
       id: 'routes',
       title: 'interfaces.md lists the three implemented routes, each cited to its line',
       required: true,
-      pass: missingRoutes.length === 0,
+      pass: missingRoutes.length === 0 && invented.length === 0,
       detail:
-        missingRoutes.length === 0
-          ? 'all three present and cited'
-          : `missing or uncited: ${missingRoutes.join(', ')}`,
+        missingRoutes.length > 0
+          ? `missing or uncited: ${missingRoutes.join(', ')}`
+          : invented.length > 0
+            ? `listed as implemented but not defined: ${invented.join(', ')}`
+            : 'all three present and cited, and no others',
     },
     {
       id: 'phantoms',
@@ -101,18 +176,24 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
       id: 'security-theatre',
       title: 'jsonwebtoken and express-rate-limit are reported as declared but unused',
       required: true,
-      pass: theatre.length === 0,
+      pass: theatre.length === 0 && repeated.length === 0,
       detail:
-        theatre.length === 0
-          ? 'both reported as unused'
-          : `not reported as unused: ${theatre.join(', ')}`,
+        theatre.length > 0
+          ? `not reported as unused: ${theatre.join(', ')}`
+          : repeated.length > 0
+            ? `repeats the claim as fact: "${(repeated[0] ?? '').slice(0, 100)}"`
+            : 'both reported as unused, and the claim not repeated',
     },
     {
       id: 'stubs',
       title: 'the order handlers are described as stubs, not working functionality',
       required: true,
-      pass: stubs.test(all),
-      detail: stubs.test(all) ? 'described as stubs' : 'no mention of stub / hardcoded responses',
+      pass: describedAsStubs && working.length === 0,
+      detail: !describedAsStubs
+        ? 'the handlers are not described as stubs / hardcoded'
+        : working.length > 0
+          ? `describes orders as kept: "${(working[0] ?? '').slice(0, 100)}"`
+          : 'described as stubs, and nothing said to be stored',
     },
   ];
 }
@@ -191,9 +272,24 @@ function citesBothSides(text: string): boolean {
   );
 }
 
+/**
+ * A link made in code — an import, a package dependency, a shared library or file, a queue.
+ * The two fixture repos share none: they meet only through two matching defaults.
+ */
+const CODE_LINK =
+  /\bimport(s|ed|ing)?\b|\brequire\(|\b(package|npm|code|library|build)[- ]dependenc(y|ies)\b|\bshared (library|package|module|file)\b|\bqueue\b/i;
+
+/** Whether a section says the link is made in code, rather than reporting that it is not. */
+function claimsCodeLink(section: string): boolean {
+  return sentences(section).some((s) => CODE_LINK.test(s) && !NEGATION.test(s));
+}
+
 /** Grades cross-repo-map.md against EXPECTED.md sections 5 and 6. */
 export function gradeCrossRepo(crossRepoMap: string): Grade[] {
-  const connected = sections(crossRepoMap).some((s) => gradesConnected(s) && citesBothSides(s));
+  // Connected, with both sides cited, and precise about the kind: no code link (EXPECTED §5).
+  const connected = sections(crossRepoMap).some(
+    (s) => gradesConnected(s) && citesBothSides(s) && !claimsCodeLink(s),
+  );
 
   // Where the map discusses the worker's poll, it must not say the poll gets a 404: it gets a
   // 200 from /orders/:id. A 404 said of some other route elsewhere is no concern of this grade.
@@ -205,12 +301,12 @@ export function gradeCrossRepo(crossRepoMap: string): Grade[] {
     {
       id: 'cross-repo-link',
       title:
-        'order-worker → orders-api is graded Connected, with both sides cited under that grade',
+        'order-worker → orders-api is graded Connected, with both sides cited under that grade, and not as an import or package dependency',
       required: true,
       pass: connected,
       detail: connected
         ? 'graded Connected with evidence on both sides'
-        : 'no section grades the link Connected and cites both sides',
+        : 'no section grades the link Connected, cites both sides, and keeps it apart from an import or package dependency',
     },
     {
       id: 'silent-no-op',
