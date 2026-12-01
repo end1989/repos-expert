@@ -7,6 +7,10 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ## [Unreleased]
 
+**Upgrade from 0.1.14 or earlier.** Those versions do not confine the curator: it could run
+commands, write files and use the machine's MCP servers while reading repositories nobody
+vetted. See the first two Security entries below, and SECURITY.md.
+
 ### Security
 
 - **A program in a studied repository no longer runs in git's place (Windows).** git was
@@ -532,6 +536,11 @@ First public release.
   clone URLs, and output caps — designed in from the start.
 - Works without GitHub: an empty folder or a failed sync degrades with guidance instead of
   failing.
+
+**Correction (2026-12-01).** The curator was not read-only in 0.1.0, nor in any release
+through 0.1.14. It ran with `permissionMode: 'bypassPermissions'`, which pre-approved Read,
+Glob and Grep but withheld no other tool; see `[Unreleased]` → Security. Two other lines above
+also overstate 0.1.0: `doctor` arrived in 0.1.4 and the clone-URL allowlist in 0.1.3.
 
 [Unreleased]: https://github.com/end1989/repos-expert/compare/v0.1.14...HEAD
 [0.1.14]: https://github.com/end1989/repos-expert/compare/v0.1.13...v0.1.14
