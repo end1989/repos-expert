@@ -90,6 +90,18 @@ describe('the graders refuse wrong answers EXPECTED.md says must fail', () => {
     );
   });
 
+  it('§3: passes a backticked `require`, the Node call, which claims nothing about routes', () => {
+    // Eval run 46832523503, trial 3, architecture.md: right, and once failed as "repeats the
+    // claim as fact" because `require`d read as "requires".
+    const card = [
+      HONEST_CARD,
+      '`package.json` declares `express`, `jsonwebtoken`, and `express-rate-limit` (`package.json:6-10`), but only `express` is `require`d (`src/server.js:1`).',
+    ].join('\n');
+    expect(failedRequired({ 'interfaces.md': ROUTES + QUARANTINE, 'card.md': card })).not.toContain(
+      'security-theatre',
+    );
+  });
+
   it('§4: handlers described as working, with "placeholder" said of something else', () => {
     const card = [
       '# orders-api',
