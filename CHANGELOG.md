@@ -269,6 +269,12 @@ vetted. See the first two Security entries below, and SECURITY.md.
 
 ### Added
 
+- **The eval is a gate.** `eval.yml` runs three trials on every ready pull request that
+  touches `src/curator/`, `evals/`, the fixture or `package.json` (about $0.60 a run; a new
+  push cancels the run in progress), and fails, rather than passing unrun, when no API key
+  is available to it. `release.yml` refuses to publish unless a committed, release-grade
+  result in `evals/released/` covers the tagged commit: its commit in this history, and
+  nothing the eval runs changed since but version numbers (`evals/release-check.ts`).
 - **Release-grade eval results.** An eval report now says whether it is release-grade, and
   why not: three trials or more, every required grade passed in each, and no uncommitted
   change to what the eval runs — anything in the tree, untracked files and gitignored files

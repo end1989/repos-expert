@@ -73,9 +73,13 @@ for changing it — for people and coding agents alike.
 
 ## Publishing
 
-Move the `[Unreleased]` CHANGELOG entries under a new version heading, then
-`npm version <patch|minor> && git push --follow-tags`. The tag triggers
-`.github/workflows/release.yml`, which runs `npm run check`, publishes to npm **with
+On a clean checkout of `main`, run `npm run eval -- --trials 3` (it spends tokens, about
+$0.60) and commit the `evals/released/<sha>.json` it writes: the release refuses to publish
+unless a release-grade result covers the commit it ships, with nothing the eval runs
+changed since but version numbers. Then move the `[Unreleased]` CHANGELOG entries under a
+new version heading, and `npm version <patch|minor> && git push --follow-tags`. The tag
+triggers `.github/workflows/release.yml`, which runs `npm run check` and that eval check,
+publishes to npm **with
 provenance via trusted publishing** (no token anywhere), and cuts a GitHub Release from that
 CHANGELOG section with an SBOM attached. Published versions cannot practically be
 unpublished; `npm deprecate` is the tool.
