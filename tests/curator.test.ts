@@ -351,6 +351,53 @@ describe('curatePortfolio', () => {
     expect(meta.repos.alpha).toBe(sha);
   });
 
+  it('checks the portfolio docs’ citations against the repos folder and records the broken ones', async () => {
+    // The portfolio pass runs in the folder that holds every repo, so its citations name the
+    // repo first. One without it, or past the end of a file, does not resolve.
+    const cfg = makeCfg(makeTempDir('expert-cur-'));
+    curatedAlpha(cfg);
+    await curatePortfolio(cfg, async () =>
+      done(
+        [
+          '===FILE: portfolio.md===',
+          'alpha is a package (alpha/package.json:1).',
+          '===FILE: cross-repo-map.md===',
+          'Started from src/app.js:1, and named in alpha/package.json:1-2.',
+        ].join('\n'),
+      ),
+    );
+    const meta = JSON.parse(
+      fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio-meta.json'), 'utf8'),
+    );
+    expect(meta.citations.checked).toBe(3);
+    expect(meta.citations.broken.map((b: { citation: string }) => b.citation).sort()).toEqual([
+      'alpha/package.json:1-2',
+      'src/app.js:1',
+    ]);
+  });
+
+  it('records nothing about a cited file in an excluded repo, not even its length', async () => {
+    const cfg = { ...makeCfg(makeTempDir('expert-cur-')), excludeRepos: ['private-client'] };
+    curatedAlpha(cfg);
+    fs.mkdirSync(path.join(cfg.reposDir, 'private-client'));
+    fs.writeFileSync(path.join(cfg.reposDir, 'private-client', 'secrets.env'), 'K=1\n');
+    await curatePortfolio(cfg, async () =>
+      done(
+        '===FILE: portfolio.md===\np\n===FILE: cross-repo-map.md===\nprivate-client/secrets.env:1-9',
+      ),
+    );
+    const meta = JSON.parse(
+      fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio-meta.json'), 'utf8'),
+    );
+    expect(meta.citations.broken).toEqual([
+      {
+        doc: 'cross-repo-map.md',
+        citation: 'private-client/secrets.env:1-9',
+        reason: 'not part of what was studied',
+      },
+    ]);
+  });
+
   it.skipIf(!fileLinksWork)(
     'leaves unread a manifest that is a link out of the repository',
     async () => {

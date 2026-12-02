@@ -86,7 +86,9 @@ Breaking any of these is a vulnerability we want to hear about.
    are counted in `meta.json`. What the tool itself
    reads from a studied repository, outside the agent — the manifests the portfolio pass
    quotes, the files the citation check counts lines in — is judged the same way: a link
-   out of the repository is left unread.
+   out of the repository is left unread, and the citation check does not touch a file
+   inside `.git` or in an excluded repo, so neither its existence nor its length is
+   recorded. It uses the curator's own rules (`offLimits` in `src/curator/confine.ts`).
 2. **The curator's output is parsed against a fixed filename allowlist**, so a repository
    containing `===FILE: ../evil.md===` cannot make the tool write outside the knowledge
    folder (`src/curator/prompts.ts`). The agent returns text; the CLI writes the files.

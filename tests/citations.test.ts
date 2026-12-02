@@ -113,3 +113,43 @@ describe('checkCitations', () => {
     ).toBe(1);
   });
 });
+
+describe('checkCitations reaches nothing the curator cannot read', () => {
+  // The check runs in the host, outside the curator's confinement, on paths the model wrote.
+  // What it records (a file's existence, its length) must not come from where the curator
+  // may not look: a .git folder, or a repository excluded from study.
+  it('does not look inside .git, and says why', () => {
+    const studied = makeTempDir('cite-git-');
+    fs.mkdirSync(path.join(studied, '.git', 'hooks'), { recursive: true });
+    fs.writeFileSync(path.join(studied, '.git', 'hooks', 'pre-commit.sample'), 'a\nb\nc\n');
+    const report = checkCitations(studied, { 'map.md': 'See .git/hooks/pre-commit.sample:1-99.' });
+    expect(report.broken).toEqual([
+      {
+        doc: 'map.md',
+        citation: '.git/hooks/pre-commit.sample:1-99',
+        reason: 'not part of what was studied',
+      },
+    ]);
+  });
+
+  it('does not look inside an excluded repository', () => {
+    const repos = makeTempDir('cite-excluded-');
+    fs.mkdirSync(path.join(repos, 'private-client'));
+    fs.writeFileSync(path.join(repos, 'private-client', 'secrets.env'), 'K=1\n');
+    fs.mkdirSync(path.join(repos, 'alpha'));
+    fs.writeFileSync(path.join(repos, 'alpha', 'index.js'), 'x\n');
+    const report = checkCitations(
+      repos,
+      { 'cross-repo-map.md': 'alpha/index.js:1 and Private-Client/secrets.env:1-40' },
+      ['private-client'],
+    );
+    expect(report.checked).toBe(2);
+    expect(report.broken).toEqual([
+      {
+        doc: 'cross-repo-map.md',
+        citation: 'Private-Client/secrets.env:1-40',
+        reason: 'not part of what was studied',
+      },
+    ]);
+  });
+});

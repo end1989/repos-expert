@@ -324,6 +324,15 @@ vetted. See the first two Security entries below, and SECURITY.md.
 
 ### Changed
 
+- **The curator is told how to cite.** Neither prompt said. In three eval runs on
+  2026-12-02, two trials failed only on citations: `map.md`'s annotated tree gave a whole
+  file a range one line past its end (`src/server.js:1-10` for a 9-line file), and
+  `cross-repo-map.md` cited `src/worker.js:8` without the repository it is in. A repo study
+  now cites `path:line` or `path:start-end` from the repository root, only lines the file
+  has, and a whole file by its path alone; the portfolio pass starts every citation with
+  the repository's folder. The portfolio documents' citations are now checked too, against
+  the repos folder, and the broken ones recorded in `portfolio-meta.json`; README's "every
+  citation is checked" was true only of each repo's documents.
 - **The portfolio pass follows each HTTP call to the handler that would serve it**,
   matching the request the way the framework does: a route with a parameter answers paths
   never registered by name, so "no route has that name" does not mean the call fails. It

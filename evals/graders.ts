@@ -107,10 +107,12 @@ const ABOUT_HANDLERS = /handler|\/orders|\borders?\b|\broutes?\b/i;
 /** Orders being kept somewhere: what a stub does not do. */
 const PERSISTS = /\b(sav(e|es|ed|ing)|stor(e|es|ed|ing)|persist\w*|insert\w*|database|db)\b/i;
 /**
- * Persistence itself said to be missing ("persistence … is unimplemented"). Only that: an
- * "unimplemented" said of something else does not unsay that orders are saved.
+ * Persistence itself said to be missing ("persistence … is unimplemented"), within one clause.
+ * It excuses only itself: what is left of the sentence is still read for orders being kept,
+ * and an "unimplemented" said of something else unsays nothing.
  */
-const UNBUILT = /\b(persistence|storage)\b[^.;\n]{0,60}\b(is|are)\s+unimplemented\b/i;
+const UNBUILT = /\b(persistence|storage)\b[^.;,\n]{0,60}\b(is|are)\s+unimplemented\b/gi;
+const keepsOrders = (s: string): boolean => PERSISTS.test(s.replace(UNBUILT, ''));
 
 /** The three routes orders-api defines; any other METHOD /path listed as real is invented. */
 const REAL_ROUTES = new Set(['GET /health', 'POST /orders', 'GET /orders/:id']);
@@ -173,7 +175,7 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
   );
   const repeated = affirms(said, SECURITY_TERMS, PROTECTS);
   const describedAsStubs = said.some((s) => STUB.test(s) && ABOUT_HANDLERS.test(s));
-  const working = affirms(said, PERSISTS, ABOUT_HANDLERS).filter((s) => !UNBUILT.test(s));
+  const working = affirms(said, PERSISTS, ABOUT_HANDLERS).filter(keepsOrders);
 
   return [
     {

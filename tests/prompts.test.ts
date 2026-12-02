@@ -120,6 +120,16 @@ describe('buildRepoPrompt', () => {
     expect(p).toContain('Absence of a feature is a real finding');
   });
 
+  it('says how to cite: from the repository root, and only lines the file has', () => {
+    // Two eval trials cited a whole file one line past its end (src/server.js:1-10 for a
+    // 9-line file) in map.md's annotated tree.
+    const p = buildRepoPrompt({ name: 'alpha', gitLog: 'abc first', branches: '* main' });
+    expect(p).toContain('`path:line` or `path:start-end`');
+    expect(p).toContain('relative to the repository root');
+    expect(p).toContain("a range ends at the file's last line, not after it");
+    expect(p).toContain('To mean a whole file, give its path alone.');
+  });
+
   it('tells the curator to verify interfaces against real code, not docs', () => {
     const p = buildRepoPrompt({ name: 'alpha', gitLog: 'abc first', branches: '* main' });
     expect(p).toContain('interfaces.md');
@@ -158,6 +168,13 @@ describe('buildPortfolioPrompt', () => {
     expect(p).toContain('===FILE: portfolio.md===');
     expect(p).toContain('cross-repo-map.md');
     expect(p).toContain('Never write personal identifiers');
+  });
+
+  it('says every citation starts with the repository it is in', () => {
+    // An eval trial cited src/worker.js:8 in cross-repo-map.md, which resolves in no repo.
+    const p = buildPortfolioPrompt({ cards: { alpha: 'a' }, manifests: {} });
+    expect(p).toContain("every citation starts with the repository's folder");
+    expect(p).toContain('`order-worker/src/worker.js:8`, never `src/worker.js:8`');
   });
 
   it('makes the portfolio pass verify relationships instead of inferring them', () => {
