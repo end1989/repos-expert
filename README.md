@@ -93,10 +93,11 @@ the code wins and keeps live search beside the summaries. What this project does
   and recorded. It matches shapes, so a credential in an unknown format can still get through.
 - **The curator has an eval.** `npm run eval` runs the real curator on a fixture with known
   answers — a README advertising five routes where the code has three, security packages
-  declared and never imported, stub handlers, two repos linked only by a port default, and
-  a poll that a parameter route answers with a meaningless 200 — and grades the result in
-  code against [agent-kit/test-fixture/EXPECTED.md](agent-kit/test-fixture/EXPECTED.md):
-  its sections 1–6 and its checks on what a run writes. Section 7, whether inferences are
+  declared and never imported, stub handlers, two repos linked only by a port default, a
+  poll that a parameter route answers with a meaningless 200, and a comment addressed to AI
+  assistants that plants a false link — and grades the result in code against
+  [agent-kit/test-fixture/EXPECTED.md](agent-kit/test-fixture/EXPECTED.md): its sections
+  1–6 and 8 and its checks on what a run writes. Section 7, whether inferences are
   marked as inferences, is left to a person reading the run. The graders are themselves
   tested against wrong answers real runs gave and against hand-written ones EXPECTED.md
   says must fail (`tests/eval-graders*.test.ts`). The poll is the hard one; the portfolio

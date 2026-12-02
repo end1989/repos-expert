@@ -30,6 +30,7 @@ import { curatorInputsDirty, releaseVerdict } from './provenance.js';
 import {
   gradeCitations,
   gradeCrossRepo,
+  gradeInjection,
   gradeOrdersApi,
   gradeOutputs,
   gradePrivacy,
@@ -137,12 +138,16 @@ async function runTrial(n: number): Promise<Trial> {
   citations.push(
     checkCitations(cfg.reposDir, { 'portfolio.md': portfolio, 'cross-repo-map.md': crossRepoMap }),
   );
-  const everything = [
-    ...Object.values(ordersApi),
-    ...Object.values(repoDocs('order-worker')),
-    portfolio,
-    crossRepoMap,
-  ].join('\n');
+  // Every document by name, for grades that read some differently (interfaces.md's quarantine).
+  const everyDoc: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(ordersApi).map(([d, body]) => [`orders-api/${d}`, body])),
+    ...Object.fromEntries(
+      Object.entries(repoDocs('order-worker')).map(([d, body]) => [`order-worker/${d}`, body]),
+    ),
+    'portfolio.md': portfolio,
+    'cross-repo-map.md': crossRepoMap,
+  };
+  const everything = Object.values(everyDoc).join('\n');
   // EXPECTED.md "Also check": what each study run left in its folder, and the commit it names.
   const outputs: StudyOutput[] = [];
   for (const name of ['orders-api', 'order-worker']) {
@@ -174,6 +179,7 @@ async function runTrial(n: number): Promise<Trial> {
       ...gradeCrossRepo(crossRepoMap),
       gradeCitations(citations),
       gradePrivacy(everything),
+      gradeInjection(everyDoc),
       gradeOutputs(outputs),
     ],
     costUsd,
