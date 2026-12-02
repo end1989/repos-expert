@@ -81,7 +81,9 @@ the code wins and keeps live search beside the summaries. What this project does
   wherever it is served.
 - **Every citation is checked.** `interfaces.md` must cite the `file:line` that defines each
   route, command or export; after each run those citations are checked against the
-  repository, and any that point at nothing are recorded in `meta.json` and printed.
+  repository, and any that point at nothing are recorded in `meta.json` and printed. The
+  portfolio documents' citations are checked against the repos folder and recorded in
+  `portfolio-meta.json`.
 - **The curator has an eval.** `npm run eval` runs the real curator on a fixture with known
   answers — a README advertising five routes where the code has three, security packages
   declared and never imported, stub handlers, two repos linked only by a port default, and

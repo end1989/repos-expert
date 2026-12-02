@@ -31,7 +31,8 @@ repos/<name>/          →  curator agent  →  knowledge/repos/<name>/*.md  →
    only, confined to that repo. The agent returns the documents as text; the CLI checks
    their citations, writes the files, and stamps them with the commit and the run's cost.
 3. **Connect** — a portfolio pass reads every `card.md` plus root manifests and writes
-   `portfolio.md` and `cross-repo-map.md`.
+   `portfolio.md` and `cross-repo-map.md`, whose citations are checked against the repos
+   folder and recorded in `portfolio-meta.json`.
 4. **Serve** — `expert mcp` exposes seven read-only tools and three resources over stdio
    (or Streamable HTTP with `--http`).
 

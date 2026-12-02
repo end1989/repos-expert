@@ -217,6 +217,9 @@ export async function curatePortfolio(
     { ...runOptsFor(cfg, cfg.reposDir), excludeRepos: cfg.excludeRepos },
     PORTFOLIO_FILES,
   );
+  // The portfolio docs cite across the collection ("order-worker/src/worker.js:8"), so they
+  // are checked against the repos folder, as each repo's docs are against the repo.
+  const citations = checkCitations(cfg.reposDir, docs);
   fs.mkdirSync(cfg.knowledgeDir, { recursive: true });
   for (const file of PORTFOLIO_FILES) {
     fs.writeFileSync(path.join(cfg.knowledgeDir, file), `${docs[file]}\n`);
@@ -232,6 +235,10 @@ export async function curatePortfolio(
         curatedAt: new Date().toISOString(),
         repos: repoShas,
         ...(stats !== undefined ? { run: stats } : {}),
+        citations: {
+          checked: citations.checked,
+          broken: citations.broken.slice(0, MAX_RECORDED_BROKEN),
+        },
       },
       null,
       2,
