@@ -86,11 +86,19 @@ the code wins and keeps live search beside the summaries. What this project does
   answers — a README advertising five routes where the code has three, security packages
   declared and never imported, stub handlers, two repos linked only by a port default, and
   a poll that a parameter route answers with a meaningless 200 — and grades the result in
-  code against [agent-kit/test-fixture/EXPECTED.md](agent-kit/test-fixture/EXPECTED.md).
-  The graders are themselves tested against wrong answers real runs gave. On that fixture
-  the curator (`claude-sonnet-5`) passed all eight graders in three of three independent
-  trials, at about $0.19 a trial (November 2026). The poll is the hard one; the portfolio
+  code against [agent-kit/test-fixture/EXPECTED.md](agent-kit/test-fixture/EXPECTED.md):
+  its sections 1–6 and its checks on what a run writes. Section 7, whether inferences are
+  marked as inferences, is left to a person reading the run. The graders are themselves
+  tested against wrong answers real runs gave and against hand-written ones EXPECTED.md
+  says must fail (`tests/eval-graders*.test.ts`). The poll is the hard one; the portfolio
   prompt tells the curator to follow each HTTP call to the handler that would serve it.
+- **A release needs a recorded eval result.** The eval runs on pull requests that touch the
+  curator, and a release will not publish unless a release-grade result is committed for
+  the code it ships: three trials, every required grade passed in each, and nothing
+  uncommitted when it ran (`evals/released/`). The one earlier run on record (November
+  2026, `claude-sonnet-5`, about $0.19 a trial) passed the eight graders then in use in
+  three of three trials. It ran on a development build with uncommitted changes and before
+  the graders were tightened, so it says nothing certain about any release.
 
 ## What it can reach, and what leaves your machine
 
