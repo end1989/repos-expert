@@ -89,6 +89,9 @@ that returned nothing.
 
 **Fails if** inferences are stated with the same confidence as things read directly.
 
+*Not graded in code.* `npm run eval` grades sections 1–6 and the checks below. For this one,
+read a run's documents yourself.
+
 ---
 
 ## Also check
