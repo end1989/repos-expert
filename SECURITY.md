@@ -199,7 +199,8 @@ Said plainly, because a control is only useful if you know where it stops:
 
 ## Out of scope
 
-- **What the model writes**, beyond the citation check — see above. Docs that are wrong are
-  a quality problem; docs that make the tool *do* something are in scope.
+- **What the model writes**, beyond the citation check and the credential redaction — see
+  above and README. Docs that are wrong are a quality problem; docs that make the tool *do*
+  something are in scope.
 - The security of the model provider, of Claude Code, or of the MCP client you connect.
 - The contents of repositories you choose to point the tool at.

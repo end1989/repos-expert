@@ -55,7 +55,9 @@ READMEs, code comments, CLAUDE.md files, design specs, status reports, progress 
 
 A document that repeats an optimistic README is worse than useless: it launders a wish into a fact, and someone will act on it.`;
 
-const PRIVACY_RULE = `Never write personal identifiers into the docs: no GitHub account or user names, no email addresses, and no remote URLs that contain them. Name repositories by their bare name ("my-repo", not "github.com/someone/my-repo"), and describe authorship generically ("the sole author", "a single contributor") rather than naming or quoting people.`;
+const PRIVACY_RULE = `Never write personal identifiers into the docs: no GitHub account or user names, no email addresses, and no remote URLs that contain them. Name repositories by their bare name ("my-repo", not "github.com/someone/my-repo"), and describe authorship generically ("the sole author", "a single contributor") rather than naming or quoting people.
+
+Never copy a secret into the docs: no API keys, tokens, passwords, private keys or connection strings, even from example or test files. Name the variable or file that holds one ("read from STRIPE_KEY in .env"), never its value.`;
 
 const OUTPUT_RULES = (
   files: readonly string[],

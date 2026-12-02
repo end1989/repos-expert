@@ -287,6 +287,32 @@ describe('curateRepo', () => {
     expect(readMeta(cfg.knowledgeDir, 'alpha')?.citations).toEqual(expected);
   });
 
+  it('redacts anything shaped like a credential before writing, and records how many', async () => {
+    // Assembled at run time, so no complete token sits in this file.
+    const key = ['gh', 'p_', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('');
+    const cfg = makeCfg(makeTempDir('expert-cur-'));
+    repoWithOneCommit(cfg);
+    const leaky = allDocs.replace('# card body', `# card body\nDeploys with ${key}.`);
+    const returned = await curateRepo(cfg, await getRepoStatus(cfg, 'alpha'), async () =>
+      done(leaky),
+    );
+    const card = fs.readFileSync(path.join(cfg.knowledgeDir, 'repos', 'alpha', 'card.md'), 'utf8');
+    expect(card).not.toContain(key);
+    expect(card).toContain('Deploys with [redacted].');
+    expect(returned.redactedSecrets).toBe(1);
+    expect(readMeta(cfg.knowledgeDir, 'alpha')?.redactedSecrets).toBe(1);
+  });
+
+  it('records no redactions when there were none', async () => {
+    const cfg = makeCfg(makeTempDir('expert-cur-'));
+    repoWithOneCommit(cfg);
+    const returned = await curateRepo(cfg, await getRepoStatus(cfg, 'alpha'), async () =>
+      done(allDocs),
+    );
+    expect(returned.redactedSecrets).toBe(0);
+    expect(readMeta(cfg.knowledgeDir, 'alpha')?.redactedSecrets).toBeUndefined();
+  });
+
   it('ignores unexpected marker names from model output and writes only the allowlisted docs', async () => {
     const cfg = makeCfg(makeTempDir('expert-cur-'));
     repoWithOneCommit(cfg);
@@ -349,6 +375,21 @@ describe('curatePortfolio', () => {
       fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio-meta.json'), 'utf8'),
     );
     expect(meta.repos.alpha).toBe(sha);
+  });
+
+  it('redacts credentials from the portfolio docs too, and records how many', async () => {
+    const key = ['sk', '_live_', 'aB3dE5fG7hJ9kL1mN3pQ5rS7'].join('');
+    const cfg = makeCfg(makeTempDir('expert-cur-'));
+    curatedAlpha(cfg);
+    await curatePortfolio(cfg, async () =>
+      done(`===FILE: portfolio.md===\nalpha bills with ${key}\n===FILE: cross-repo-map.md===\nm`),
+    );
+    const portfolio = fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio.md'), 'utf8');
+    expect(portfolio).toContain('alpha bills with [redacted]');
+    const meta = JSON.parse(
+      fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio-meta.json'), 'utf8'),
+    );
+    expect(meta.redactedSecrets).toBe(1);
   });
 
   it('checks the portfolio docs’ citations against the repos folder and records the broken ones', async () => {
