@@ -168,6 +168,15 @@ vetted. See the first two Security entries below, and SECURITY.md.
   answers real runs phrase differently that must still pass; the four real maps are graded
   as before. The eval also keeps what each trial wrote, beside its report in
   `evals/results/`, so a failed grade can be read afterwards; CI uploads both.
+- **The eval's graders no longer fail right answers real runs wrote.** In the documents the
+  release eval on 9bf6370 kept, `cross-repo-link` failed a map that grades the link
+  **Connected** in its summary and cites both sides under the next heading, "The
+  connection, with evidence"; a grade now covers the sections after it, up to the next
+  section that gives a grade or a heading above the grade's own. The stretch grade
+  `silent-no-op` read three maps as saying the poll gets a 404 when each says it does not:
+  "rather than failing with a 404", "does **not** 404", "**not** rejected with a 404". Of
+  the nine trials kept so far, those were the only verdicts that change; what fails now is
+  a citation the curator got wrong. Both maps are in `tests/fixtures/eval-trials/`.
 - **The eval now grades what EXPECTED.md requires beyond the findings.** A new required
   grade, `outputs`, checks that each study run wrote exactly the five documents and
   `meta.json` (no `notes.md`), stamped with the repository's HEAD. `phantoms` now also

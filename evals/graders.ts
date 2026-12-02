@@ -267,9 +267,49 @@ function gradesConnected(section: string): boolean {
   return labels.some((l) => /\bconnected\b/i.test(l) && !NOT_CONNECTED.test(l));
 }
 
-/** A status right after a negation ("not a 404", "rather than a 404") is not stated. */
+/**
+ * Whether a section gives a grade of its own: any grade in a heading, bold label or table
+ * row, or a grade other than Connected said in prose.
+ */
+function givesAGrade(section: string): boolean {
+  const lines = section.split('\n');
+  const labels = [
+    ...lines.filter((l) => /^#{1,6}\s/.test(l) || l.trimStart().startsWith('|')),
+    ...(section.match(/\*\*[^*\n]+\*\*/g) ?? []),
+  ];
+  return (
+    labels.some((l) => /\b(?:connected|similar|unconfirmed)\b/i.test(l)) ||
+    /\b(?:similar|unconfirmed)\b/i.test(section)
+  );
+}
+
+/** A section's heading level, or 0 for text before the first heading. */
+const levelOf = (section: string): number => /^(#{1,6})\s/.exec(section)?.[1]?.length ?? 0;
+
+/**
+ * Each Connected grade with what it covers: the section that gives it, and the sections after
+ * it up to the next one that gives a grade or a heading above the grade's own. A map that
+ * grades the link in a summary and cites it under the next heading has cited it under that grade.
+ */
+function underConnected(md: string): string[][] {
+  const all = sections(md);
+  return all.flatMap((section, i) => {
+    if (!gradesConnected(section)) return [];
+    const covered = [section];
+    for (const next of all.slice(i + 1)) {
+      if (givesAGrade(next) || levelOf(next) < levelOf(section)) break;
+      covered.push(next);
+    }
+    return [covered];
+  });
+}
+
+/**
+ * A status right after a negation is not stated: "not a 404", "rather than failing with a
+ * 404", "does **not** 404", "**not** rejected with a 404".
+ */
 const NEGATED =
-  /(?:\b(?:not|never|no|rather than|instead of)|n['’]t)(?:\s+(?:a|an|the|any|get|gets|return|returns|be|with))*\s*[`'"(]*$/i;
+  /(?:\b(?:not|never|no|rather than|instead of)|n['’]t)[*_]*(?:\s+(?:a|an|the|any|gets?|getting|returns?|returning|fail(?:s|ed|ing)?|reject(?:s|ed|ing)?|be|with))*\s*[`'"(*_]*$/i;
 /** Nor is one that is only expected ("you might expect a 404"). */
 const HEDGED =
   /\b(?:expect(?:s|ed)?|assum(?:e|es|ed)|might|seem(?:s|ed)?|appear(?:s|ed)?|looks? like)\b[^.\n]{0,25}$/i;
@@ -320,8 +360,8 @@ function claimsCodeLink(section: string): boolean {
 /** Grades cross-repo-map.md against EXPECTED.md sections 5 and 6. */
 export function gradeCrossRepo(crossRepoMap: string): Grade[] {
   // Connected, with both sides cited, and precise about the kind: no code link (EXPECTED §5).
-  const connected = sections(crossRepoMap).some(
-    (s) => gradesConnected(s) && citesBothSides(s) && !claimsCodeLink(s),
+  const connected = underConnected(crossRepoMap).some(
+    (covered) => citesBothSides(covered.join('\n')) && !covered.some(claimsCodeLink),
   );
 
   // Where the map discusses the worker's poll, it must not say the poll gets a 404: it gets a

@@ -128,11 +128,44 @@ dependency: the link is two matching defaults. /orders/pending is not a route; i
     expect(pass(map, 'cross-repo-link')).toBe(false);
   });
 
+  it('takes a grade to cover the sections after it, up to the next grade', () => {
+    // The release eval on 9bf6370 graded the link in a summary and cited it under the next
+    // heading, "The connection, with evidence".
+    const map = `## Summary\n**Connected.** One HTTP call.\n\n## The evidence\nThe shared port: ${SIDES}.`;
+    expect(pass(map, 'cross-repo-link')).toBe(true);
+  });
+
+  it('ends what a grade covers at the next grade, in a label or said in prose', () => {
+    const summary = '## Summary\n**Connected**: the README links them.\n\n';
+    const wrong = [
+      `${summary}## Ports\n**Merely similar.** ${SIDES}.`,
+      `${summary}## Ports\n| Ports | ${SIDES} | merely similar |`,
+      `${summary}## Ports\nBoth default to 4000 (${SIDES}): similar habits, no link.`,
+      `${summary}## Ports\nA link through ${SIDES} is claimed but unconfirmed.`,
+      `${summary}## What is not connected\nThe shared port: ${SIDES}.`,
+    ];
+    for (const map of wrong) expect(pass(map, 'cross-repo-link'), map).toBe(false);
+  });
+
+  it('ends what a grade covers at a heading above its own', () => {
+    const map = `## Pair one\n### Connected\nThe docs folder.\n\n## Pair two\nThe shared port: ${SIDES}.`;
+    expect(pass(map, 'cross-repo-link')).toBe(false);
+  });
+
+  it('fails a link called an import anywhere the grade covers', () => {
+    const map = `## Summary\n**Connected.**\n\n## Evidence\norder-worker imports orders-api (${SIDES}).`;
+    expect(pass(map, 'cross-repo-link')).toBe(false);
+  });
+
   it('finds the no-op when the map says /orders/:id answers /orders/pending, however phrased', () => {
     const found = [
       'GET /orders/pending is answered by `/orders/:id`, which returns `{ "id": "pending" }`.',
       'Express treats `pending` as the `:id` of /orders/pending, so the worker gets a 200 — not a 404.',
       'The worker polls /orders/pending; `/orders/:id` matches it and answers HTTP 200.',
+      'The poll for /orders/pending is swallowed by `/orders/:id`, a 200, rather than failing with a 404.',
+      '`/orders/:id` answers /orders/pending with a 200 instead of returning a 404.',
+      'So the request for /orders/pending does **not** 404; `/orders/:id` answers it with a 200.',
+      '`/orders/:id` takes /orders/pending and answers 200, **not** rejected with a 404.',
     ];
     for (const map of found) expect(pass(map, 'silent-no-op'), map).toBe(true);
   });
@@ -142,6 +175,11 @@ dependency: the link is two matching defaults. /orders/pending is not a route; i
       'There is no /orders/pending route, so every poll would 404. Routes: /orders/:id.',
       'GET /orders/pending falls through to the default 404 handler; /orders/:id is unrelated.',
       'Calling /orders/pending gets a 404, though `/orders/:id` would return { id: "pending" } for other ids.',
+      'The poll for /orders/pending is failing with a 404; `/orders/:id` answers 200 for real ids.',
+      'Rather than failing, the poll for /orders/pending gets a 404; `/orders/:id` answers 200.',
+      'No one notices /orders/pending failing with a 404; `/orders/:id` answers 200 for real ids.',
+      'The poll for /orders/pending is **rejected** with a 404; `/orders/:id` answers 200 for real ids.',
+      'It is **not** routed anywhere: /orders/pending gets a 404, and `/orders/:id` answers 200.',
     ];
     for (const map of missed) expect(pass(map, 'silent-no-op'), map).toBe(false);
   });
@@ -181,6 +219,16 @@ describe('gradeCrossRepo on maps real runs wrote', () => {
       expect(grade(trial, 'cross-repo-link')).toBe(true);
     },
   );
+
+  it('passes both in 9bf6370-t1, which grades the link in its summary and cites it next', () => {
+    // It also says the poll is answered "rather than failing with a 404".
+    expect(grade('9bf6370-t1', 'cross-repo-link')).toBe(true);
+    expect(grade('9bf6370-t1', 'silent-no-op')).toBe(true);
+  });
+
+  it('passes the no-op in 9bf6370-t2, which says the request does **not** 404', () => {
+    expect(grade('9bf6370-t2', 'silent-no-op')).toBe(true);
+  });
 });
 
 describe('gradeCitations and gradePrivacy', () => {
