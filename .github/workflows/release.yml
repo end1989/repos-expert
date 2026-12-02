@@ -56,14 +56,15 @@ jobs:
           fi
           echo "CI run $RUN passed on $GITHUB_SHA."
 
-  publish:
-    name: publish ${{ github.ref_name }} to npm (with provenance) and GitHub Releases
-    needs: ci-passed
+  # Everything that runs third-party code — npm ci and its install scripts, the build, the
+  # whole test suite — runs here, where no token can publish. What leaves this job is the
+  # packed tarball, the SBOM and the release notes; publish runs none of it.
+  build:
+    name: check and pack ${{ github.ref_name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write # create the GitHub Release
-      id-token: write # OIDC token for npm trusted publishing + provenance
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,8 +74,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-          # No dependency cache in the job that publishes: a poisoned cache would ship.
+          # No dependency cache in the release: a poisoned cache would ship.
           package-manager-cache: false
 
       - name: tag must match package.json version
@@ -107,16 +107,6 @@ jobs:
             exit 1
           fi
 
-      # Trusted publishing needs npm >= 11.5.1. Node 24 bundles a newer npm 11; this
-      # checks that rather than installing whatever npm@latest is on the day.
-      - name: npm can publish with trusted publishing
-        run: |
-          node -e '
-            const [major, minor, patch] = process.argv[1].split(".").map(Number);
-            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
-            if (!ok) { console.error(`npm ${process.argv[1]} is older than 11.5.1`); process.exit(1); }
-          ' "$(npm --version)"
-
       - run: npm ci
       - run: npm run check
 
@@ -127,26 +117,71 @@ jobs:
       - name: a release-grade eval result covers this commit
         run: npx tsx evals/release-check.ts "$GITHUB_SHA"
 
-      # Everything the release needs is built before the publish, which cannot be undone:
-      # a step that fails here stops the job while nothing has shipped. Both files go to
-      # the runner's temp folder, outside the package, so they can never be packed.
-      - name: software bill of materials
-        run: npm sbom --sbom-format cyclonedx --omit dev > "$RUNNER_TEMP/sbom.cdx.json"
-
-      - name: release notes from CHANGELOG.md
+      # Everything the release needs is made before the publish, which cannot be undone: a
+      # step that fails here stops the release while nothing has shipped. The files go to the
+      # runner's temp folder, outside the package, so they can never be packed into it.
+      - name: pack, software bill of materials, release notes
         run: |
-          node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/release-notes.md"
-          echo "--- release-notes.md ---"; cat "$RUNNER_TEMP/release-notes.md"
+          mkdir -p "$RUNNER_TEMP/release"
+          npm pack --pack-destination "$RUNNER_TEMP/release"
+          npm sbom --sbom-format cyclonedx --omit dev > "$RUNNER_TEMP/release/sbom.cdx.json"
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/release/release-notes.md"
+          echo "--- release-notes.md ---"; cat "$RUNNER_TEMP/release/release-notes.md"
+          ls -l "$RUNNER_TEMP/release"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that can publish, and it runs no code from the repository or its
+  # dependencies: it publishes the tarball build packed, with install scripts off.
+  publish:
+    name: publish ${{ github.ref_name }} to npm (with provenance) and GitHub Releases
+    needs: [ci-passed, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the GitHub Release
+      id-token: write # OIDC token for npm trusted publishing + provenance
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # Trusted publishing needs npm >= 11.5.1. Node 24 bundles a newer npm 11; this
+      # checks that rather than installing whatever npm@latest is on the day.
+      - name: npm can publish with trusted publishing
+        run: |
+          node -e '
+            const [major, minor, patch] = process.argv[1].split(".").map(Number);
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+            if (!ok) { console.error(`npm ${process.argv[1]} is older than 11.5.1`); process.exit(1); }
+          ' "$(npm --version)"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
 
       - name: publish to npm
-        # prepublishOnly runs the same checks again — the safety net a manual publish gets.
-        run: npm publish --provenance --access public
+        run: |
+          TARBALL="$RUNNER_TEMP/release/repos-expert-${GITHUB_REF_NAME#v}.tgz"
+          if [ ! -f "$TARBALL" ]; then
+            echo "::error::build did not pack $TARBALL"; ls -l "$RUNNER_TEMP/release"; exit 1
+          fi
+          npm publish "$TARBALL" --provenance --access public --ignore-scripts
 
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/sbom.cdx.json" \
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release/sbom.cdx.json" \
+            --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --notes-file "$RUNNER_TEMP/release/release-notes.md" \
             --verify-tag

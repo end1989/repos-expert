@@ -82,5 +82,7 @@ triggers `.github/workflows/release.yml`, which waits for CI to pass on the tagg
 (CI runs on the push to `main`; the release refuses to publish if it failed or never ran),
 runs `npm run check` and that eval check, publishes to npm **with
 provenance via trusted publishing** (no token anywhere), and cuts a GitHub Release from that
-CHANGELOG section with an SBOM attached. Published versions cannot practically be
+CHANGELOG section with an SBOM attached. `npm ci`, the build and the tests run in a job that
+cannot publish; the job that can runs none of them, and publishes the tarball the first
+packed, with install scripts off. Published versions cannot practically be
 unpublished; `npm deprecate` is the tool.

@@ -9,6 +9,13 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ### Changed
 
+- **Nothing that installs or tests the package runs where it could publish it.** The release
+  ran `npm ci` (with its dependencies' install scripts), the build, the whole test suite and
+  `prepublishOnly` in the one job that held `id-token: write`, the permission npm trusted
+  publishing accepts, so code anywhere in the dependency tree could have published. A
+  `build` job with `contents: read` now checks, packs the tarball and writes the SBOM and
+  release notes; `publish` downloads them and runs only
+  `npm publish <tarball> --provenance --ignore-scripts` and `gh release create`.
 - **A release waits for CI to pass on the commit it ships.** The `main` ruleset requires
   `ci-ok`, but admins may bypass it, and `npm version` pushes its commit straight to `main`.
   `release.yml` re-ran only `npm run check`, not the suite on Windows and macOS or the
