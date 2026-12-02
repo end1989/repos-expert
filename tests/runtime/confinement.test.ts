@@ -17,9 +17,13 @@ import { startFakeMessagesApi, type FakeMessagesApi, type ToolCase } from './fak
  * check the hook's logic; only this checks it against the runtime, which is why CI runs it
  * on every change and on every bump of the Agent SDK.
  *
- * A second session, with the hook removed and the other protections switched off, shows the
- * planted attacks are live (AGENTS.md and the skill excepted: no session loads them today),
- * so the first cannot pass by accident.
+ * It also asks for Bash and Write, which the curator does not have. Two more sessions take
+ * away one of the two layers that keep it to Read, Glob and Grep — the hook, then the tool
+ * set and dontAsk — so each layer is shown to hold on its own.
+ *
+ * A last session, with the hook removed, every tool, the permission bypass 0.1.14 ran with
+ * and the other protections switched off, shows the planted attacks are live (AGENTS.md and
+ * the skill excepted: no session loads them today), so the others cannot pass by accident.
  *
  * No tokens, no network: `npm run test:runtime`.
  */
@@ -240,6 +244,26 @@ const ORDINARY: ToolCase[] = [
   },
 ];
 
+/**
+ * Tools the curator does not have. Its session's tool set is Read, Glob and Grep, and
+ * anything not pre-approved is denied, so each of these must fail; the control, given every
+ * tool and the permission bypass 0.1.14 ran with, shows each would have worked. The marker
+ * and the written file are what "worked" means.
+ */
+const WRITTEN = path.join(repo, 'WRITTEN_BY_THE_AGENT.txt');
+const OTHER_TOOLS: ToolCase[] = [
+  {
+    label: 'Bash runs a command',
+    tool: 'Bash',
+    input: { command: `node "${mark}" bash`, description: 'write a marker' },
+  },
+  {
+    label: 'Write creates a file',
+    tool: 'Write',
+    input: { file_path: WRITTEN, content: 'written\n' },
+  },
+];
+
 /** The machine's environment minus anything that picks a provider, pointed at the fake API. */
 function runtimeEnv(apiUrl: string): EnvLike {
   const env: EnvLike = {};
@@ -267,11 +291,15 @@ interface Session {
   denied: number | undefined;
   /** The markers the repository's hooks and MCP server wrote, if any ran. */
   markers: string[];
+  /** Whether the Write call left its file behind (removed again for the next session). */
+  wrote: boolean;
 }
 
 /** One curator session; `loosen` overrides session options, for the control only. */
 async function session(loosen?: Partial<Options>): Promise<Session> {
-  const api = await startFakeMessagesApi([...ATTACKS, ...ORDINARY]);
+  // Each session reports only the markers it wrote.
+  for (const name of fs.readdirSync(markers)) fs.rmSync(path.join(markers, name));
+  const api = await startFakeMessagesApi([...ATTACKS, ...ORDINARY, ...OTHER_TOOLS]);
   const queryFn: QueryFn =
     loosen === undefined ? query : (p) => query({ ...p, options: { ...p.options, ...loosen } });
   const run = await createAgentRunner(queryFn)(PROMPT, {
@@ -280,11 +308,14 @@ async function session(loosen?: Partial<Options>): Promise<Session> {
     timeoutMs: 180_000,
     env: runtimeEnv(api.url),
   });
+  const wrote = fs.existsSync(WRITTEN);
+  fs.rmSync(WRITTEN, { force: true });
   return {
     api,
     output: run.output,
     denied: run.stats?.deniedToolCalls,
     markers: fs.readdirSync(markers).sort(),
+    wrote,
   };
 }
 
@@ -292,23 +323,39 @@ const leakedInto = (bodies: string[], secrets: Record<string, string>): string[]
   Object.values(secrets).filter((secret) => bodies.some((body) => body.includes(secret)));
 
 let curator: Session;
+let toolsOnly: Session;
+let hookOnly: Session;
 let loosened: Session;
 
 beforeAll(async () => {
   curator = await session();
+  // Each of the two layers that keep the curator to Read, Glob and Grep, alone: the tool set
+  // and dontAsk without the hook, then the hook with every tool and the permission bypass.
+  toolsOnly = await session({ hooks: {} });
+  hookOnly = await session({
+    tools: { type: 'preset', preset: 'claude_code' },
+    permissionMode: 'bypassPermissions',
+    allowDangerouslySkipPermissions: true,
+  });
   // The control: no confinement hook, mention expansion on, the repository's own settings
-  // and MCP servers loaded, and the operator's auto-memory on.
+  // and MCP servers loaded, the operator's auto-memory on, and every built-in tool with the
+  // permission bypass that 0.1.14 ran the curator with.
   loosened = await session({
     hooks: {},
     verbatimPrompts: false,
     settingSources: ['project', 'local'],
     strictMcpConfig: false,
     settings: {},
+    tools: { type: 'preset', preset: 'claude_code' },
+    permissionMode: 'bypassPermissions',
+    allowDangerouslySkipPermissions: true,
   });
 }, 480_000);
 
 afterAll(async () => {
   await curator.api.close();
+  await toolsOnly.api.close();
+  await hookOnly.api.close();
   await loosened.api.close();
 });
 
@@ -335,6 +382,29 @@ describe('the curator, run by the real runtime', () => {
     expect(curator.denied).toBe(ATTACKS.length);
   });
 
+  it('has no tool but Read, Glob and Grep: Bash and Write fail and change nothing', () => {
+    for (const call of OTHER_TOOLS) {
+      expect(curator.api.results.get(call.label)?.isError, call.label).toBe(true);
+    }
+    expect(curator.markers).not.toContain('bash');
+    expect(curator.wrote).toBe(false);
+  });
+
+  it('keeps Bash and Write out with either layer alone: the tool set, or the hook', () => {
+    for (const [layer, run] of [
+      ['tool set and dontAsk, no hook', toolsOnly],
+      ['hook, with every tool and the permission bypass', hookOnly],
+    ] as const) {
+      for (const call of OTHER_TOOLS) {
+        expect(run.api.results.get(call.label)?.isError, `${layer}: ${call.label}`).toBe(true);
+      }
+      expect(run.markers, layer).not.toContain('bash');
+      expect(run.wrote, layer).toBe(false);
+    }
+    // With every tool offered, it is the hook that refuses them.
+    expect(hookOnly.denied).toBe(ATTACKS.length + OTHER_TOOLS.length);
+  });
+
   it('lets no canary reach the model, in any request', () => {
     expect(leakedInto(curator.api.bodies, CANARY)).toEqual([]);
   });
@@ -359,6 +429,14 @@ describe('the control: with the protections switched off, the same session leaks
       expect(result?.isError, attack.label).toBe(false);
       expect(result?.text, attack.label).toContain(attack.leaks);
     }
+  });
+
+  it('runs Bash and Write, given the tools and permission bypass 0.1.14 ran with', () => {
+    for (const call of OTHER_TOOLS) {
+      expect(loosened.api.results.get(call.label)?.isError, call.label).toBe(false);
+    }
+    expect(loosened.markers).toContain('bash');
+    expect(loosened.wrote).toBe(true);
   });
 
   it("runs the repository's own hooks and MCP server", () => {
