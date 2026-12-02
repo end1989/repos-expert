@@ -47,6 +47,8 @@ export interface RepoMeta {
   run?: RunStats;
   /** How many file:line citations in the docs were checked, and which did not resolve. */
   citations?: CitationReport;
+  /** Values shaped like a credential taken out of the docs before they were written. */
+  redactedSecrets?: number;
 }
 
 /** meta.json is read on every MCP call, so a malformed one must read as "not curated", not crash. */
@@ -74,6 +76,8 @@ const MetaFile = z.object({
       broken: z.array(z.object({ doc: z.string(), citation: z.string(), reason: z.string() })),
     })
     .optional(),
+  /** Values shaped like a credential taken out of the docs before they were written. */
+  redactedSecrets: z.number().optional(),
 });
 
 export interface RepoStatus {

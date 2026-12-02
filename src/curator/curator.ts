@@ -13,6 +13,7 @@ import {
 } from '../registry.js';
 import { runClaudeAgent, type AgentRun, type AgentRunner, type RunOpts } from './agent.js';
 import { checkCitations } from './citations.js';
+import { redactDocs } from './secrets.js';
 import { CuratorError, isWorthRetrying } from './errors.js';
 import {
   DOC_FILES,
@@ -119,6 +120,8 @@ export interface CurationOutcome {
   /** What the run consumed; absent when the runner does not measure (test doubles). */
   stats: RunStats | undefined;
   citations: CitationReport;
+  /** Values shaped like a credential taken out of the docs before they were written. */
+  redactedSecrets?: number;
 }
 
 /** Broken citations kept in meta.json — enough to act on, not a dump. */
@@ -145,12 +148,15 @@ export async function curateRepo(
         `The commit the previous docs were written at (${since.slice(0, 7)}) is no longer in this repository's history — the branch was rewritten. Study the repository afresh; treat the previous docs as leads to check, not as a baseline.`,
     );
   }
-  const { docs, stats } = await runAndParse(
+  const parsed = await runAndParse(
     runner,
     buildRepoPrompt(ctx),
     runOptsFor(cfg, status.path),
     DOC_FILES,
   );
+  const { stats } = parsed;
+  // Before anything is checked or written: the docs are meant to be committed.
+  const { docs, redacted } = redactDocs(parsed.docs);
   const citations = checkCitations(status.path, docs);
   const dir = path.join(cfg.knowledgeDir, 'repos', status.name);
   fs.mkdirSync(dir, { recursive: true });
@@ -167,8 +173,9 @@ export async function curateRepo(
       checked: citations.checked,
       broken: citations.broken.slice(0, MAX_RECORDED_BROKEN),
     },
+    ...(redacted > 0 ? { redactedSecrets: redacted } : {}),
   });
-  return { stats, citations };
+  return { stats, citations, redactedSecrets: redacted };
 }
 
 const MANIFEST_FILES = ['package.json', 'pyproject.toml', 'go.mod', 'Cargo.toml', 'pom.xml'];
@@ -210,13 +217,15 @@ export async function curatePortfolio(
   if (curated.length === 0) {
     throw new Error('No curated repos yet — run `expert curate --all` first.');
   }
-  const { docs, stats } = await runAndParse(
+  const parsed = await runAndParse(
     runner,
     buildPortfolioPrompt({ cards, manifests }),
     // The whole repos folder, minus what the config excludes.
     { ...runOptsFor(cfg, cfg.reposDir), excludeRepos: cfg.excludeRepos },
     PORTFOLIO_FILES,
   );
+  const { stats } = parsed;
+  const { docs, redacted } = redactDocs(parsed.docs);
   // The portfolio docs cite across the collection ("order-worker/src/worker.js:8"), so they
   // are checked against the repos folder, as each repo's docs are against the repo.
   const citations = checkCitations(cfg.reposDir, docs, cfg.excludeRepos);
@@ -239,6 +248,7 @@ export async function curatePortfolio(
           checked: citations.checked,
           broken: citations.broken.slice(0, MAX_RECORDED_BROKEN),
         },
+        ...(redacted > 0 ? { redactedSecrets: redacted } : {}),
       },
       null,
       2,

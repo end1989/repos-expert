@@ -1,6 +1,12 @@
 import type { CitationReport, RunStats } from '../registry.js';
 
 /** Said only when something needs a look: citations that point at nothing. */
+/** Said when the redaction took something out, so the person knows to look at the repo. */
+export function describeRedactions(count: number | undefined): string {
+  if (count === undefined || count === 0) return '';
+  return `${count} value${count === 1 ? '' : 's'} shaped like a credential redacted from the docs (see meta.json)`;
+}
+
 export function describeCitations(report: CitationReport): string {
   if (report.broken.length === 0) return '';
   return `${report.broken.length} of ${report.checked} citations do not resolve (see meta.json)`;

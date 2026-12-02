@@ -143,6 +143,19 @@ describe('buildRepoPrompt', () => {
     expect(p).toContain('email addresses');
   });
 
+  it('forbids copying secrets into the docs, in both prompts', () => {
+    // A gitignored .env in a working copy is readable, and the docs are meant to be committed.
+    for (const p of [
+      buildRepoPrompt({ name: 'alpha', gitLog: 'abc first', branches: '* main' }),
+      buildPortfolioPrompt({ cards: { alpha: 'a' }, manifests: {} }),
+    ]) {
+      expect(p).toContain(
+        'Never copy a secret into the docs: no API keys, tokens, passwords, private keys or connection strings, even from example or test files.',
+      );
+      expect(p).toContain('never its value');
+    }
+  });
+
   it('switches to update mode when previous docs exist', () => {
     const p = buildRepoPrompt({
       name: 'alpha',

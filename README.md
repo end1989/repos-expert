@@ -84,6 +84,12 @@ the code wins and keeps live search beside the summaries. What this project does
   repository, and any that point at nothing are recorded in `meta.json` and printed. The
   portfolio documents' citations are checked against the repos folder and recorded in
   `portfolio-meta.json`.
+- **Nothing shaped like a credential is written.** The curator can read a gitignored `.env`
+  in a working copy, and the docs are meant to be committed. The prompt says never to copy a
+  secret, and before any doc is written, values in known key formats (`sk-…`, `ghp_…`,
+  `AKIA…`, private-key blocks and others), random-looking values under names like
+  `API_TOKEN=`, and passwords in connection strings become `[redacted]`. The count is printed
+  and recorded. It matches shapes, so a credential in an unknown format can still get through.
 - **The curator has an eval.** `npm run eval` runs the real curator on a fixture with known
   answers — a README advertising five routes where the code has three, security packages
   declared and never imported, stub handlers, two repos linked only by a port default, and
