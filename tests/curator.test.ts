@@ -376,6 +376,28 @@ describe('curatePortfolio', () => {
     ]);
   });
 
+  it('records nothing about a cited file in an excluded repo, not even its length', async () => {
+    const cfg = { ...makeCfg(makeTempDir('expert-cur-')), excludeRepos: ['private-client'] };
+    curatedAlpha(cfg);
+    fs.mkdirSync(path.join(cfg.reposDir, 'private-client'));
+    fs.writeFileSync(path.join(cfg.reposDir, 'private-client', 'secrets.env'), 'K=1\n');
+    await curatePortfolio(cfg, async () =>
+      done(
+        '===FILE: portfolio.md===\np\n===FILE: cross-repo-map.md===\nprivate-client/secrets.env:1-9',
+      ),
+    );
+    const meta = JSON.parse(
+      fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio-meta.json'), 'utf8'),
+    );
+    expect(meta.citations.broken).toEqual([
+      {
+        doc: 'cross-repo-map.md',
+        citation: 'private-client/secrets.env:1-9',
+        reason: 'not part of what was studied',
+      },
+    ]);
+  });
+
   it.skipIf(!fileLinksWork)(
     'leaves unread a manifest that is a link out of the repository',
     async () => {

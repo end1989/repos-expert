@@ -105,19 +105,39 @@ function locate(
       problem: `"${given}" has a name ending in a dot or a space, which Windows reads as another name`,
     };
   }
+  const off = offLimits(repoRoot, realRoot, lexical, real, excluded);
+  if (off === 'git') {
+    return { problem: `"${given}" is inside .git, which is not part of the source` };
+  }
+  if (off === 'excluded') {
+    return { problem: `"${given}" is in a repository that is excluded from study` };
+  }
+  return { real };
+}
+
+/**
+ * Why a path already contained in the root is still not the curator's to read: inside a .git
+ * folder, or in a repository excluded from study. Null when it may. `lexical` is the path as
+ * written, resolved against the root; `real` is where it lands. The citation check uses this
+ * too: it runs in the host, outside the confinement, on paths the model wrote.
+ */
+export function offLimits(
+  repoRoot: string,
+  realRoot: string,
+  lexical: string,
+  real: string,
+  excluded: ReadonlySet<string>,
+): 'git' | 'excluded' | null {
   // Judged as written and where it lands, so a link or a short name cannot reach .git either.
   // Always on repo-relative paths: a drive letter's colon is not a stream.
   if (
     namesGitDir(path.relative(path.resolve(repoRoot), lexical)) ||
     namesGitDir(path.relative(realRoot, real))
   ) {
-    return { problem: `"${given}" is inside .git, which is not part of the source` };
+    return 'git';
   }
   const repo = (path.relative(realRoot, real).split(path.sep)[0] ?? '').toLowerCase();
-  if (excluded.has(repo)) {
-    return { problem: `"${given}" is in a repository that is excluded from study` };
-  }
-  return { real };
+  return excluded.has(repo) ? 'excluded' : null;
 }
 
 /** Characters that open a wildcard; a `]` or `}` alone is an ordinary character. */

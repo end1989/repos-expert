@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isInside, resolveReal } from '../paths.js';
 import type { BrokenCitation, CitationReport } from '../registry.js';
+import { offLimits } from './confine.js';
 
 export type { BrokenCitation, CitationReport };
 
@@ -57,9 +58,11 @@ function lineCount(file: string): number {
 export function checkCitations(
   root: string,
   docs: Readonly<Record<string, string>>,
+  excludedRepos: readonly string[] = [],
 ): CitationReport {
   const base = path.resolve(root);
   const realRoot = resolveReal(base);
+  const excluded = new Set(excludedRepos.map((name) => name.toLowerCase()));
   const report: CitationReport = { checked: 0, broken: [] };
   const counts = new Map<string, number>();
 
@@ -76,6 +79,12 @@ export function checkCitations(
       if (abs === null || !isInside(realRoot, abs)) {
         report.checked++;
         broken('outside the repository');
+        continue;
+      }
+      // Nor where the curator may not look: neither its existence nor its length is recorded.
+      if (offLimits(base, realRoot, lexical, abs, excluded) !== null) {
+        report.checked++;
+        broken('not part of what was studied');
         continue;
       }
       if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {

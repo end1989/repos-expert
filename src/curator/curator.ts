@@ -219,7 +219,7 @@ export async function curatePortfolio(
   );
   // The portfolio docs cite across the collection ("order-worker/src/worker.js:8"), so they
   // are checked against the repos folder, as each repo's docs are against the repo.
-  const citations = checkCitations(cfg.reposDir, docs);
+  const citations = checkCitations(cfg.reposDir, docs, cfg.excludeRepos);
   fs.mkdirSync(cfg.knowledgeDir, { recursive: true });
   for (const file of PORTFOLIO_FILES) {
     fs.writeFileSync(path.join(cfg.knowledgeDir, file), `${docs[file]}\n`);
