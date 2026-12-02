@@ -78,8 +78,9 @@ $0.60) and commit the `evals/released/<sha>.json` it writes: the release refuses
 unless a release-grade result covers the commit it ships, with nothing the eval runs
 changed since but version numbers. Then move the `[Unreleased]` CHANGELOG entries under a
 new version heading, and `npm version <patch|minor> && git push --follow-tags`. The tag
-triggers `.github/workflows/release.yml`, which runs `npm run check` and that eval check,
-publishes to npm **with
+triggers `.github/workflows/release.yml`, which waits for CI to pass on the tagged commit
+(CI runs on the push to `main`; the release refuses to publish if it failed or never ran),
+runs `npm run check` and that eval check, publishes to npm **with
 provenance via trusted publishing** (no token anywhere), and cuts a GitHub Release from that
 CHANGELOG section with an SBOM attached. Published versions cannot practically be
 unpublished; `npm deprecate` is the tool.
