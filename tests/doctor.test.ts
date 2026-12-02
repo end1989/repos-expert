@@ -115,6 +115,17 @@ describe('runChecks', () => {
     expect(model.detail).toMatch(/search/i);
   });
 
+  it('fails without git: every repo is skipped, since each is read at its commit', () => {
+    const root = makeTempDir('expert-doctor-');
+    const checks = runChecks(
+      goodConfig(root),
+      probes({ hasCommand: (name: string) => name !== 'git' }),
+    );
+    const git = find(checks, 'git');
+    expect(git.status).toBe('fail');
+    expect(git.detail).toMatch(/every repo/i);
+  });
+
   it('passes model access on an API key alone, and says it is billed per token', () => {
     const root = makeTempDir('expert-doctor-');
     const checks = runChecks(

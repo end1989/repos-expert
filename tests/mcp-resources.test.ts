@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { makeFixture, resultText } from './mcp-fixture.js';
 
@@ -45,6 +47,20 @@ describe('MCP resources', () => {
     expect(textOf(await client.readResource({ uri: 'expert://cross-repo-map' }))).toContain(
       'No links yet',
     );
+  });
+
+  it('warns on both portfolio resources when the portfolio is out of date', async () => {
+    // README promises a warning wherever a stale doc is served; the cross-repo map once
+    // came back bare while the portfolio carried the banner.
+    const { cfg, client: drifted } = await makeFixture();
+    fs.writeFileSync(
+      path.join(cfg.knowledgeDir, 'portfolio-meta.json'),
+      JSON.stringify({ curatedAt: '2026-08-01T00:00:00Z', repos: { alpha: 'deadbeef'.repeat(5) } }),
+    );
+    for (const uri of ['expert://portfolio', 'expert://cross-repo-map']) {
+      const text = textOf(await drifted.readResource({ uri }));
+      expect(text, uri).toContain('portfolio docs are out of date');
+    }
   });
 
   it('reads a repo doc with the same provenance footer the tool adds', async () => {

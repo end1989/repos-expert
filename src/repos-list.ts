@@ -25,7 +25,7 @@ const VALID_NAME = /^[A-Za-z0-9._-]+$/;
 const SCHEME = /^(https?|ssh|git|file):\/\//i;
 const SCP_FORM = /^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:(.+)$/;
 
-function isSupportedUrl(url: string): boolean {
+export function isSupportedUrl(url: string): boolean {
   if (url.startsWith('-')) return false; // never let a URL look like a git option
   return SCHEME.test(url) || SCP_FORM.test(url);
 }

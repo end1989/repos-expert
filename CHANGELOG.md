@@ -7,6 +7,22 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Names and URLs from `gh repo list` get the checks the repos list gets.** A repository
+  that GitHub lists is reported and skipped unless its name is a plain folder name and its
+  URL uses a transport git may be handed, as AGENTS.md and SECURITY.md already said. GitHub's
+  own naming rules were what kept this safe.
+- **`expert doctor` fails without git, and the docs call it required.** Without git every
+  repo is skipped ("git was not found on PATH") and `status` reports no projects; `doctor`
+  rated it a warning and said "Nothing broken", and README, SETUP.md and `setup.ps1` called
+  git optional. The GitHub CLI is still optional.
+- **The `expert://cross-repo-map` resource carries the portfolio's staleness warning**, as
+  `expert://portfolio` and README's "a warning wherever it is served" already did.
+- **Docs:** README's hand-written Claude Desktop entry is no longer presented as what
+  `expert init` writes (init writes absolute paths); SECURITY.md's table says `refresh`
+  writes in the repos folder too, since it syncs first.
+
 ## [0.2.0] — 2026-12-02
 
 **Upgrade from 0.1.14 or earlier.** Those versions do not confine the curator: it could run
