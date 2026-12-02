@@ -104,6 +104,33 @@ describe('redactSecrets', () => {
     expect(redacted).toBe(2);
   });
 
+  it('lets a value pass only when all of it is a reference or a placeholder', () => {
+    // An exception that matched only the start let a real value ride behind it.
+    const smuggled = [
+      join('API_TOKEN=${API_TOKEN:-', 's3cr3tDefaultValue}'),
+      join('API_TOKEN=your-', 'abc123realsecretvalue'),
+      join('API_TOKEN=changeme', 'Q7xR2mK9pL4w'),
+      join('API_TOKEN=API_TOKEN', 'k9Fz2LqP8vX4'),
+      join('DB_PASSWORD=$', 'ecretP4ssw0rd'),
+      join('API_TOKEN=<', 'k9Fz2LqP8vX4mT7w', ' >'),
+    ];
+    for (const line of smuggled) {
+      expect(redactSecrets(line).redacted, line).toBe(1);
+    }
+    const plain = [
+      'JWT_SECRET=$JWT_SECRET',
+      'JWT_SECRET=%JWT_SECRET%',
+      'API_TOKEN=process.env.API_TOKEN',
+      'API_TOKEN=os.environ[',
+      'API_KEY=your_api_key_here',
+      'SESSION_SECRET=change-me-before-deploying',
+      'API_KEY=********',
+    ];
+    for (const line of plain) {
+      expect(redactSecrets(line).redacted, line).toBe(0);
+    }
+  });
+
   it('leaves alone what docs normally say about configuration', () => {
     const ordinary = [
       'The key is read from `STRIPE_KEY` in `.env` (src/pay.ts:3); it is never logged.',
