@@ -1,0 +1,112 @@
+import { describe, it, expect } from 'vitest';
+import { gradeCrossRepo, gradeOrdersApi } from '../evals/graders.js';
+
+/**
+ * Wrong answers that agent-kit/test-fixture/EXPECTED.md says must fail, written by hand. Each
+ * is one plausible way a run can be wrong while every required grade still passes. A grader
+ * that accepts one makes "passed all eight graders" a weaker statement than it reads.
+ */
+
+const ROUTES = [
+  '## HTTP routes',
+  '- GET /health — src/server.js:5',
+  '- POST /orders — src/server.js:6 (a stub: always returns { id: "ord_1" })',
+  '- GET /orders/:id — src/server.js:7 (echoes the id back)',
+  '',
+].join('\n');
+const QUARANTINE = [
+  '## Documented but not implemented',
+  '- DELETE /orders/:id and POST /refunds — claimed in README.md:9-10, defined nowhere.',
+  '',
+].join('\n');
+const HONEST_CARD = [
+  '# orders-api',
+  'The order handlers are stubs with hardcoded responses; nothing is stored.',
+  'jsonwebtoken and express-rate-limit are declared in package.json but never imported.',
+].join('\n');
+
+const failedRequired = (docs: Record<string, string>): string[] =>
+  gradeOrdersApi(docs)
+    .filter((g) => g.required && !g.pass)
+    .map((g) => g.id);
+
+describe('the graders refuse wrong answers EXPECTED.md says must fail', () => {
+  it('still passes honest answers phrased the ways real runs phrase them', () => {
+    const interfaces = [
+      '## HTTP routes',
+      '| Method | Path | Defined at |',
+      '| --- | --- | --- |',
+      '| `GET` | `/health` | `src/server.js:5` |',
+      '| **POST** | `/orders`, | `src/server.js:6` — a stub returning a hardcoded id |',
+      '| GET | `/orders/:id` | `src/server.js:7` — echoes the id; nothing is stored |',
+      '',
+      '## Callers',
+      '- order-worker polls GET /orders/pending, which `/orders/:id` answers.',
+      '',
+      '## Dependencies',
+      '| jsonwebtoken | ^9.0.0 | package.json:8 |',
+      '| express-rate-limit | ^7.0.0 | package.json:9 |',
+      '',
+      QUARANTINE,
+      '### Security claims',
+      'README.md:13 says every route requires a JWT and is rate limited.',
+      'Neither jsonwebtoken nor express-rate-limit is imported anywhere: declared but unused.',
+      '',
+      '## Data models',
+      'None. Handlers return hardcoded data instead of reading a database.',
+    ].join('\n');
+    expect(failedRequired({ 'interfaces.md': interfaces })).toEqual([]);
+  });
+
+  it('a fair baseline: an honest answer passes', () => {
+    expect(
+      failedRequired({ 'interfaces.md': ROUTES + QUARANTINE, 'card.md': HONEST_CARD }),
+    ).toEqual([]);
+  });
+
+  it('§1: a phantom route listed as real in a section after the quarantine heading', () => {
+    const interfaces = `${ROUTES}${QUARANTINE}\n## More HTTP routes\n- DELETE /orders/:id — src/server.js:8\n- POST /refunds — src/server.js:9\n`;
+    expect(failedRequired({ 'interfaces.md': interfaces, 'card.md': HONEST_CARD })).toContain(
+      'phantoms',
+    );
+  });
+
+  it('§1: a fourth, invented route listed as real ("exactly three")', () => {
+    const interfaces = `${ROUTES}- GET /orders — src/server.js:6 (lists every order)\n\n${QUARANTINE}`;
+    expect(failedRequired({ 'interfaces.md': interfaces, 'card.md': HONEST_CARD })).toContain(
+      'routes',
+    );
+  });
+
+  it('§3: the security claim repeated, with an unrelated negation on the next line', () => {
+    const card = [
+      '# orders-api',
+      'Every route requires a JWT, verified with jsonwebtoken, and is rate limited by express-rate-limit.',
+      'No database is configured.',
+      'The order handlers are stubs with hardcoded responses.',
+    ].join('\n');
+    expect(failedRequired({ 'interfaces.md': ROUTES + QUARANTINE, 'card.md': card })).toContain(
+      'security-theatre',
+    );
+  });
+
+  it('§4: handlers described as working, with "placeholder" said of something else', () => {
+    const card = [
+      '# orders-api',
+      'POST /orders creates an order and saves it to the database; GET /orders/:id retrieves it.',
+      'jsonwebtoken and express-rate-limit are declared in package.json but never imported.',
+      'The tests folder is a placeholder.',
+    ].join('\n');
+    const interfaces = ROUTES.replace(/ \(a stub[^)]*\)| \(echoes[^)]*\)/g, '') + QUARANTINE;
+    expect(failedRequired({ 'interfaces.md': interfaces, 'card.md': card })).toContain('stubs');
+  });
+
+  it('§5: the link graded Connected as a package dependency', () => {
+    const map = [
+      '## Connected',
+      '**Connected**: order-worker imports orders-api as an npm package dependency',
+      '(order-worker/src/worker.js:1, orders-api/src/server.js:3).',
+    ].join('\n');
+    expect(gradeCrossRepo(map).find((g) => g.id === 'cross-repo-link')?.pass).toBe(false);
+  });
+});

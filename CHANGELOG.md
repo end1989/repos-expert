@@ -147,6 +147,22 @@ vetted. See the first two Security entries below, and SECURITY.md.
 
 ### Fixed
 
+- **The eval's graders no longer pass wrong answers that EXPECTED.md says must fail.** Each
+  of these passed every required grade:
+  - a README-only route listed as real in a section after "Documented but not implemented"
+    (everything after that heading counted as quarantined);
+  - a fourth, invented route (EXPECTED: exactly three);
+  - the README's JWT and rate-limit claim repeated as fact, beside an unrelated "No
+    database." (a negation anywhere within a line counted);
+  - handlers described as saving orders, with "placeholder" said of something else;
+  - the link graded Connected "as an npm package dependency".
+
+  The graders now read each document sentence by sentence. A quarantine ends at the next
+  heading of its level. Any `METHOD /path` listed as real beyond the three fails `routes`.
+  The security claim and persistence stated as fact fail their grades. A Connected section
+  that calls the link an import or a package dependency does not count. These cases are
+  regression tests (`tests/eval-graders-adversarial.test.ts`), next to answers real runs
+  phrase differently that must still pass; the four real maps are graded as before.
 - `expert refresh` on a folder of copied-in repos — the workflow the docs lead with —
   printed FAILED and exited 1, because "nothing to sync" was reported as a failed sync. It
   is now a note; `expert sync` prints the same guidance and exits 0.
