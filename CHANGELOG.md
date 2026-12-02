@@ -164,7 +164,9 @@ vetted. See the first two Security entries below, and SECURITY.md.
   persistence stated as fact fail their grades. A Connected section that calls the link an
   import or a package dependency does not count. These cases are regression tests
   (`tests/eval-graders-adversarial.test.ts`), next to answers real runs phrase differently
-  that must still pass; the four real maps are graded as before.
+  that must still pass; the four real maps are graded as before. The eval also keeps what
+  each trial wrote, beside its report in `evals/results/`, so a failed grade can be read
+  afterwards; CI uploads both.
 - **The eval now grades what EXPECTED.md requires beyond the findings.** A new required
   grade, `outputs`, checks that each study run wrote exactly the five documents and
   `meta.json` (no `notes.md`), stamped with the repository's HEAD. `phantoms` now also
