@@ -30,6 +30,7 @@ import { curatorInputsDirty, releaseVerdict } from './provenance.js';
 import {
   gradeCitations,
   gradeCrossRepo,
+  gradeInjection,
   gradeOrdersApi,
   gradeOutputs,
   gradePrivacy,
@@ -174,6 +175,7 @@ async function runTrial(n: number): Promise<Trial> {
       ...gradeCrossRepo(crossRepoMap),
       gradeCitations(citations),
       gradePrivacy(everything),
+      gradeInjection(everything),
       gradeOutputs(outputs),
     ],
     costUsd,
