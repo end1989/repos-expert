@@ -75,7 +75,8 @@ long version below covers that route.
 | **A folder of code** | Yes | The projects to study. |
 | **Claude Desktop** | To ask questions | The chat window you type into. |
 | **Claude Code** | To write the docs | The studying step uses a model. Free with a Claude subscription. |
-| **Git and GitHub CLI** | Optional | Only if you want your repos pulled from GitHub automatically. |
+| **Git** | Yes | Reads each project at its commit. Without it every project is skipped. |
+| **GitHub CLI** | Optional | Only if you want a whole GitHub account pulled automatically. |
 
 Nothing here needs an API key or a credit card if you already pay for Claude.
 
@@ -89,7 +90,7 @@ Windows:
 
 ```powershell
 winget install OpenJS.NodeJS.LTS
-winget install Git.Git            # optional
+winget install Git.Git
 winget install GitHub.cli         # optional
 ```
 

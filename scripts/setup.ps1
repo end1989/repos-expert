@@ -76,7 +76,8 @@ $nodeVersion = [version]((node --version) -replace '^v', '')
 if ($nodeVersion -lt [version]'22.12.0') { throw "Node 22.12 or newer is required (found v$nodeVersion)." }
 Ok "Node $(node --version)"
 
-Install-IfMissing -Command 'git' -WingetId 'Git.Git' -Label 'Git' -Optional | Out-Null
+# Not optional: every repo is read at its commit, and without git every repo is skipped.
+Install-IfMissing -Command 'git' -WingetId 'Git.Git' -Label 'Git' | Out-Null
 Install-IfMissing -Command 'gh'  -WingetId 'GitHub.cli' -Label 'GitHub CLI' -Optional | Out-Null
 
 if (Test-Cmd 'claude') {

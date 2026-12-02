@@ -339,6 +339,32 @@ describe('syncRepos', () => {
     expect(res.failed).toEqual([]);
   });
 
+  it('holds GitHub-listed names and URLs to the same checks as the repos list', async () => {
+    // AGENTS.md: names are validated before they reach a path, and URLs go through the
+    // transport allowlist. `gh repo list` output once skipped both.
+    const root = makeTempDir('expert-sync-');
+    const cfg = makeCfg(root);
+    const cloned: string[] = [];
+    const deps = noDeps({
+      listRemote: async () => [
+        remote('fine'),
+        { ...remote('..'), url: 'https://github.com/u/dots' },
+        { ...remote('sub/dir'), url: 'https://github.com/u/sub' },
+        { ...remote('shell'), url: 'ext::sh -c touch% /tmp/pwned' },
+        { ...remote('flag'), url: '--upload-pack=touch /tmp/pwned' },
+      ],
+      clone: async (url, dest) => {
+        cloned.push(url);
+        fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
+      },
+    });
+    const res = await syncRepos(cfg, deps);
+    expect(cloned).toEqual(['https://github.com/u/fine']);
+    expect(res.synced).toEqual(['fine']);
+    expect(res.failed.map((f) => f.name).sort()).toEqual(['..', 'flag', 'shell', 'sub/dir']);
+    for (const f of res.failed) expect(f.error).toMatch(/GitHub listed/);
+  });
+
   it('collects per-repo failures and continues the batch', async () => {
     const root = makeTempDir('expert-sync-');
     const cfg = makeCfg(root);

@@ -7,7 +7,8 @@ import {
   pullFastForward,
   type RemoteRepo,
 } from '../git.js';
-import { readReposList } from '../repos-list.js';
+import { isSupportedUrl, readReposList } from '../repos-list.js';
+import { isValidRepoName } from '../registry.js';
 import { errorCode } from '../paths.js';
 import { isExcluded, type ExpertConfig } from '../config.js';
 
@@ -84,6 +85,19 @@ export async function syncRepos(
     for (const repo of remote) {
       // An explicit line in the list is the user's decision — it outranks the account.
       if (listed.has(repo.name)) continue;
+      // The same checks the repos list gets: a name reaches a path, and a URL reaches git.
+      const unusable = !isValidRepoName(repo.name)
+        ? 'is not a plain folder name'
+        : !isSupportedUrl(repo.url)
+          ? `has a URL git must not be handed (${JSON.stringify(repo.url)})`
+          : null;
+      if (unusable !== null) {
+        result.failed.push({
+          name: repo.name,
+          error: `GitHub listed a repository that ${unusable}`,
+        });
+        continue;
+      }
       targets.push({
         name: repo.name,
         url: repo.url,

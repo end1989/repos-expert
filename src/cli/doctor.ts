@@ -435,8 +435,9 @@ export function runChecks(configPath: string | null, probes: Probes): Check[] {
       ? { name: 'git', status: 'ok', detail: 'on PATH' }
       : {
           name: 'git',
-          status: 'warn',
-          detail: 'not on PATH — cloning and staleness checks need it',
+          status: 'fail',
+          detail:
+            'not on PATH — every repo is skipped without it: each is read at its commit, which is how docs are stamped and staleness is told',
           fix: 'winget install Git.Git (Windows), brew install git (macOS), or your package manager',
         },
   );

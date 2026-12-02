@@ -139,8 +139,9 @@ See [SECURITY.md](SECURITY.md) for how to report a problem.
   run against a local model or any Anthropic-compatible endpoint: set
   `curatorEnv.ANTHROPIC_BASE_URL` in the config. `expert doctor` reports which provider
   is actually in force, so "am I spending a subscription or per-token?" has an answer.
-- **`git` and the GitHub CLI** — optional, only for pulling repos from GitHub. Without
-  them the tool says so and carries on with whatever is in the folder.
+- **`git`** — required. Each repo is read at its commit, which is how the docs are stamped
+  and how staleness is told; without git every repo is skipped, and `expert doctor` says so.
+  **The GitHub CLI** (`gh`) is optional, only for pulling a whole GitHub account.
 
 ## Working from a clone
 
@@ -212,7 +213,8 @@ installed version. From a clone the command is `node <project>/dist/cli/index.js
 
     claude mcp add repos-expert -- npx -y repos-expert@latest mcp
 
-**Claude Desktop** (what `expert init` writes, if you would rather do it by hand):
+**Claude Desktop**, by hand: `expert init` writes the absolute paths described above. This
+version works from anywhere, at the cost of needing the network at launch:
 `%APPDATA%\Claude\claude_desktop_config.json` (Windows) or
 `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), then restart
 the app from the tray:

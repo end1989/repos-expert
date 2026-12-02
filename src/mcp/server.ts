@@ -247,14 +247,13 @@ function registerResources(server: McpServer, cfg: ExpertConfig): void {
         'Which repos are actually wired together (imports, ports, shared files) versus merely similar.',
       mimeType: MARKDOWN,
     },
-    async (uri) =>
-      markdown(
-        uri,
-        capDocument(
-          knowledgeFile(cfg, 'cross-repo-map.md') ??
-            '(cross-repo-map.md not yet curated — run `expert curate --portfolio`)',
-        ),
-      ),
+    async (uri) => {
+      const statuses = await listRepoStatuses(cfg);
+      const body =
+        knowledgeFile(cfg, 'cross-repo-map.md') ??
+        '(cross-repo-map.md not yet curated — run `expert curate --portfolio`)';
+      return markdown(uri, portfolioStalenessBanner(cfg, statuses) + capDocument(body));
+    },
   );
 
   const repoNames = async (): Promise<string[]> => (await listRepoStatuses(cfg)).map((s) => s.name);

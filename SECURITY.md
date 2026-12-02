@@ -46,7 +46,8 @@ credentials on your machine, and the model account it spends.
 | Component | Reads | Writes | Reaches the network | Starts |
 | --- | --- | --- | --- | --- |
 | Curator agent | one repository, through Read/Glob/Grep only | nothing — returns text | the model provider | nothing |
-| `curate` / `refresh` | repos folder, knowledge folder | knowledge folder only | model provider (via Claude Code), git remotes (`sync`) | `git`, `gh`, Claude Code |
+| `curate` | repos folder, knowledge folder | knowledge folder only | model provider (via Claude Code) | `git`, Claude Code |
+| `refresh` | repos folder, knowledge folder | knowledge folder; the repos folder too, since it syncs first (clone, fast-forward, or reset to the remote for a GitHub-account repo) | model provider (via Claude Code), git remotes | `git`, `gh`, Claude Code |
 | MCP server | repos folder, knowledge folder | nothing | nothing on stdio; listens with `--http` | `ripgrep`, `git rev-parse` |
 | `init` | — | the config, `repos.txt`, a workspace `CLAUDE.md`, the Claude Desktop config (backed up first) | nothing | — |
 
