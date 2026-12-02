@@ -3,7 +3,8 @@
  * gitignored `.env` in a working copy, and the docs are meant to be committed; the prompt
  * says never to copy a secret, and this makes sure nothing shaped like one is written
  * whatever the model did. It knows shapes, not secrets: a credential in no known format
- * passes, and a random-looking value under a secret-sounding name is taken for one.
+ * passes, and any value under a secret-sounding name is taken for one unless it is plainly a
+ * placeholder or a reference to where the secret is kept.
  */
 
 const REDACTED = '[redacted]';
@@ -22,18 +23,33 @@ const SHAPES: readonly RegExp[] = [
 ];
 
 /**
- * `JWT_SECRET=…`, `DB_PASSWORD: "…"`: an environment-style name, then a value. Every repeat
- * is bounded: the text is model output a studied repository can shape, and an unbounded
- * name backtracks over a long line of capitals.
+ * `JWT_SECRET=…`, `DB_PASSWORD: "…"`: an environment-style name, then a value. The name's
+ * repeats are bounded: the text is model output a studied repository can shape, and an
+ * unbounded name backtracks over a long line of capitals. The value's is not, so a long
+ * secret is redacted whole; a single repeat at the end cannot backtrack.
  */
 const ASSIGNED =
-  /\b([A-Z0-9_]{0,40}(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD)[A-Z0-9_]{0,40})(["']?\s{0,3}[:=]\s{0,3}["']?)([^\s"'`,;]{12,200})/g;
+  /\b([A-Z0-9_]{0,40}(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD)[A-Z0-9_]{0,40})(["']?\s{0,3}[:=]\s{0,3}["']?)([^\s"'`,;]{8,})/g;
 
-/** The password in `scheme://user:password@host`, bounded for the same reason. */
-const URL_PASSWORD = /\b([a-z][a-z0-9+.-]{0,20}:\/\/[^\s:/@]{1,100}:)([^\s@/]{1,200})(@)/g;
+/**
+ * The password in `scheme://user:password@host`, whatever its length. The user part stops
+ * at the first colon, so neither repeat can backtrack into the other.
+ */
+const URL_PASSWORD = /\b([a-z][a-z0-9+.-]{0,20}:\/\/[^\s:/@]+:)([^\s@/]+)(@)/g;
 
-/** A placeholder ("your-api-key-here", "changeme") has no digits; a generated value does. */
-const looksGenerated = (value: string): boolean => /[A-Za-z]/.test(value) && /\d/.test(value);
+/** A value that names where the secret comes from rather than holding it. */
+const REFERENCE = /^(?:[$<{%]|process\.env\b|os\.environ\b|env\.|ENV\[|config\.|settings\.)/i;
+
+/** A placeholder: "changeme…", "your-…", "example…", a run of x or *. */
+const PLACEHOLDER =
+  /^(?:change[-_]?me|your[-_]|example|placeholder|dummy|replace[-_]?(?:me|with)|redacted|todo\b)|^(?:x+|\*+|\.+)$/i;
+
+/**
+ * Fails closed: a value under a secret-sounding name is redacted unless it plainly is not
+ * one. Getting that wrong costs a word in a doc; the other way costs a credential.
+ */
+const holdsSecret = (name: string, value: string): boolean =>
+  !value.includes(name) && !REFERENCE.test(value) && !PLACEHOLDER.test(value);
 
 export function redactSecrets(text: string): { text: string; redacted: number } {
   let redacted = 0;
@@ -45,7 +61,7 @@ export function redactSecrets(text: string): { text: string; redacted: number } 
     });
   }
   out = out.replace(ASSIGNED, (whole, name: string, between: string, value: string) => {
-    if (!looksGenerated(value)) return whole;
+    if (!holdsSecret(name, value)) return whole;
     redacted++;
     return `${name}${between}${REDACTED}`;
   });

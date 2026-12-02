@@ -13,8 +13,9 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   in a working copy, the docs are meant to be committed, and nothing stopped a key from
   being quoted into one. Both prompts now say never to copy a secret and to name the
   variable or file that holds it instead. Before anything is written, values in known key
-  formats, random-looking values under secret-sounding names and passwords in connection
-  strings are replaced with `[redacted]`; the count is printed and recorded as
+  formats, values under secret-sounding names (unless plainly a placeholder or a reference
+  such as `${API_TOKEN}`) and passwords in connection strings, whatever their length, are
+  replaced with `[redacted]`; the count is printed and recorded as
   `redactedSecrets` in `meta.json` or `portfolio-meta.json`. It matches shapes, so a
   credential in an unknown format can still get through.
 - **Names and URLs from `gh repo list` get the checks the repos list gets.** A repository

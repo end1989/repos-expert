@@ -68,6 +68,42 @@ describe('redactSecrets', () => {
     expect(redacted).toBe(1);
   });
 
+  it('redacts a long value whole, not just its start', () => {
+    const long = RANDOM.repeat(8); // 320 characters
+    const { text } = redactSecrets(join('API_TOKEN=', long, ' and more'));
+    expect(text).toBe('API_TOKEN=[redacted] and more');
+  });
+
+  it('redacts a long password in a connection string', () => {
+    const password = RANDOM.repeat(8);
+    const { text } = redactSecrets(join('redis://cache:', password, '@cache.internal:6379'));
+    expect(text).toBe('redis://cache:[redacted]@cache.internal:6379');
+  });
+
+  it('redacts a value with no digits too: only known placeholders and references pass', () => {
+    const { text, redacted } = redactSecrets(
+      [
+        join('DB_PASSWORD=', 'correcthorsebatterystaple'),
+        join('ADMIN_PASSWORD: ', 'Tr0ub4dor'),
+        'JWT_SECRET=${JWT_SECRET}',
+        'API_TOKEN=process.env.API_TOKEN',
+        'SECRET_KEY=<your-secret-key>',
+        'API_KEY=xxxxxxxxxxxxxxxx',
+        'SESSION_SECRET=changeme-in-production',
+      ].join('\n'),
+    );
+    expect(text.split('\n')).toEqual([
+      'DB_PASSWORD=[redacted]',
+      'ADMIN_PASSWORD: [redacted]',
+      'JWT_SECRET=${JWT_SECRET}',
+      'API_TOKEN=process.env.API_TOKEN',
+      'SECRET_KEY=<your-secret-key>',
+      'API_KEY=xxxxxxxxxxxxxxxx',
+      'SESSION_SECRET=changeme-in-production',
+    ]);
+    expect(redacted).toBe(2);
+  });
+
   it('leaves alone what docs normally say about configuration', () => {
     const ordinary = [
       'The key is read from `STRIPE_KEY` in `.env` (src/pay.ts:3); it is never logged.',
@@ -87,6 +123,7 @@ describe('redactSecrets on text built to make it backtrack', () => {
   it.each([
     ['a long run of capitals with secret names in it', 'KEY'.repeat(16_000)],
     ['a long name, then no value', `${'A'.repeat(48_000)}_TOKEN`],
+    ['a 48 KB value', `API_TOKEN=${'a'.repeat(48_000)}`],
     ['scheme-like text with no @', `x://${'u'.repeat(20_000)}:${'p'.repeat(20_000)}`],
     ['private-key headers with no end', '-----BEGIN PRIVATE KEY-----\n'.repeat(1_500)],
   ])('stays fast on %s', (_what, text) => {
