@@ -125,8 +125,9 @@ Breaking any of these is a vulnerability we want to hear about.
 5. **Clone URLs go through a transport allowlist** — `https`, `http`, `ssh`, `git`, `file`,
    and `user@host:path` — because git's `ext::` transport runs a shell command
    (`src/repos-list.ts`).
-6. **Results are capped** — 100 search results, 2,000 lines / 48 KB per file read, 5 MB per
-   file, 30 s per search — so a single call cannot flood a context window or hang.
+6. **Results are capped** — 100 search results, 2,000 lines / 48 KB per file read or written
+   document (`portfolio_overview` gives each of its two documents half), 5 MB per file, 30 s
+   per search — so a single call cannot flood a context window or hang.
 7. **stdout is the MCP protocol.** Outside `src/cli/`, the linter forbids writing to it, and
    an end-to-end test runs the built server and checks every line it prints is JSON-RPC.
 8. **HTTP mode serves MCP only with the token**, compared in constant time, before a

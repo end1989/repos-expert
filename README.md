@@ -110,7 +110,7 @@ the code wins and keeps live search beside the summaries. What this project does
 - **The curator can only read, and only the repo it is studying** — enforced in its session
   options and by a hook that refuses any other path, not left to the prompt.
 - **Results are capped** so a single tool call cannot flood the model's context: 100 search
-  results, 2,000 lines / 48 KB per file read, 30 seconds per search.
+  results, 2,000 lines / 48 KB per file read or written document, 30 seconds per search.
 - **No telemetry, no phoning home.** The tool itself makes no network calls. The only
   things that leave your machine are `git`/`gh` traffic during `sync`/`add`, and — during
   `curate`/`refresh` only — the code the curator reads, which goes to whichever model
