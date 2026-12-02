@@ -7,6 +7,15 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ## [Unreleased]
 
+### Changed
+
+- **A release waits for CI to pass on the commit it ships.** The `main` ruleset requires
+  `ci-ok`, but admins may bypass it, and `npm version` pushes its commit straight to `main`.
+  `release.yml` re-ran only `npm run check`, not the suite on Windows and macOS or the
+  confinement test against the real runtime. A new first job finds CI's push run for the
+  tagged commit, waits for it, and stops the release unless it succeeded, or if CI never
+  ran on that commit.
+
 ### Fixed
 
 - **Names and URLs from `gh repo list` get the checks the repos list gets.** A repository

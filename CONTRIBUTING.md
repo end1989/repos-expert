@@ -47,7 +47,8 @@ allowlist ships. `npm run format` fixes formatting.
     npm version patch        # bumps package.json, commits, tags vX.Y.Z
     git push --follow-tags   # the tag triggers .github/workflows/release.yml
 
-The workflow runs the full check, publishes to npm with provenance via trusted publishing
+The workflow waits for CI to pass on the tagged commit and refuses to publish if it failed
+or never ran, runs the full check, publishes to npm with provenance via trusted publishing
 (no token on anyone's machine), and cuts a GitHub Release whose notes are that version's
 CHANGELOG section — so move the `[Unreleased]` entries under a new version heading *before*
 running `npm version`.

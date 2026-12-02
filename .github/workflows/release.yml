@@ -19,8 +19,46 @@ on:
 permissions: {}
 
 jobs:
+  # CI is what the main ruleset requires, and it runs more than this workflow does: the
+  # suite on three systems and Node versions, and the confinement test against the real
+  # runtime. Admins may bypass the ruleset, and the release flow does: `npm version` pushes
+  # its commit straight to main. So the release waits for CI on the tagged commit itself
+  # and refuses to publish unless it passed. A push run only: a pull request's run tests a
+  # merge commit, not this one.
+  ci-passed:
+    name: CI passed on the tagged commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+    steps:
+      - name: wait for CI on ${{ github.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The tag and its commit usually arrive together, so CI may not have started yet.
+          RUN=""
+          for _ in $(seq 1 18); do
+            RUN="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$RUN" ] && break
+            sleep 10
+          done
+          if [ -z "$RUN" ]; then
+            echo "::error::CI has not run on $GITHUB_SHA. Push the commit to main on its own, let CI pass, then tag it."
+            exit 1
+          fi
+          gh run watch "$RUN" --repo "$GITHUB_REPOSITORY" --interval 30 > /dev/null || true
+          CONCLUSION="$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)"
+          if [ "$CONCLUSION" != "success" ]; then
+            echo "::error::CI run $RUN on $GITHUB_SHA ended in '$CONCLUSION'. Fix main and release a new version."
+            exit 1
+          fi
+          echo "CI run $RUN passed on $GITHUB_SHA."
+
   publish:
     name: publish ${{ github.ref_name }} to npm (with provenance) and GitHub Releases
+    needs: ci-passed
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -48,7 +86,7 @@ jobs:
             exit 1
           fi
 
-      # Only reviewed code ships: a tag pushed from a branch or a local commit is refused.
+      # A tag pushed from a branch or a local commit is refused; ci-passed has checked CI.
       - name: tag must point at a commit on main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
