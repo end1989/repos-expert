@@ -38,3 +38,52 @@ describe('keepTrialDocs', () => {
     expect(fs.existsSync(path.join(dest, 'trial-1'))).toBe(false);
   });
 });
+
+describe('keepTrialDocs copies only what was written', () => {
+  it('copies no link: a link out of a trial folder is left behind', () => {
+    const outside = makeTempDir('keep-outside-');
+    fs.writeFileSync(path.join(outside, 'secret.txt'), 'not a document\n');
+    const knowledge = writtenDocs(makeTempDir('keep-link-'), 'written\n');
+    // A junction on Windows needs no privilege; a directory symlink elsewhere.
+    fs.symlinkSync(outside, path.join(knowledge, 'ext'), 'junction');
+    const dest = path.join(makeTempDir('keep-dest-'), 'run');
+
+    keepTrialDocs([knowledge], dest);
+
+    expect(fs.existsSync(path.join(dest, 'trial-1', 'repos', 'orders-api', 'interfaces.md'))).toBe(
+      true,
+    );
+    expect(fs.existsSync(path.join(dest, 'trial-1', 'ext'))).toBe(false);
+  });
+});
+
+describe('keepTrialDocs keeps the documents by name, and nothing else', () => {
+  it('leaves a hard link behind, though it has a document’s name', () => {
+    const outside = makeTempDir('keep-outside-');
+    fs.writeFileSync(path.join(outside, 'secret.txt'), 'not a document\n');
+    const knowledge = writtenDocs(makeTempDir('keep-hard-'), 'written\n');
+    fs.linkSync(path.join(outside, 'secret.txt'), path.join(knowledge, 'portfolio.md'));
+    const dest = path.join(makeTempDir('keep-dest-'), 'run');
+
+    keepTrialDocs([knowledge], dest);
+
+    expect(fs.existsSync(path.join(dest, 'trial-1', 'portfolio.md'))).toBe(false);
+    expect(fs.existsSync(path.join(dest, 'trial-1', 'cross-repo-map.md'))).toBe(true);
+  });
+
+  it('leaves a linked repo folder and any file it does not expect behind', () => {
+    const outside = makeTempDir('keep-outside-');
+    fs.writeFileSync(path.join(outside, 'card.md'), 'not a document\n');
+    const knowledge = writtenDocs(makeTempDir('keep-names-'), 'written\n');
+    fs.symlinkSync(outside, path.join(knowledge, 'repos', 'elsewhere'), 'junction');
+    fs.writeFileSync(path.join(knowledge, 'repos', 'orders-api', 'notes.md'), 'extra\n');
+    const dest = path.join(makeTempDir('keep-dest-'), 'run');
+
+    keepTrialDocs([knowledge], dest);
+
+    const kept = path.join(dest, 'trial-1', 'repos');
+    expect(fs.existsSync(path.join(kept, 'orders-api', 'interfaces.md'))).toBe(true);
+    expect(fs.existsSync(path.join(kept, 'orders-api', 'notes.md'))).toBe(false);
+    expect(fs.existsSync(path.join(kept, 'elsewhere'))).toBe(false);
+  });
+});
