@@ -25,12 +25,19 @@ export interface Grade {
 
 const QUARANTINE = /documented but not implemented/i;
 
-const headingLevel = (line: string): number => /^(#{1,6})\s/.exec(line)?.[1]?.length ?? 0;
+/**
+ * A section heading's level: 1–6 for a markdown heading, and 7 for a line that starts with a
+ * bold label (`**Documented but not implemented**`, `**HTTP routes** (defined in …)`), which
+ * runs write in place of headings, and which ends at the next label or heading of any level.
+ * 0 for anything else, a list item with a bold start included.
+ */
+const headingLevel = (line: string): number =>
+  /^(#{1,6})\s/.exec(line)?.[1]?.length ?? (/^\s*\*\*[^*\n]+\*\*/.test(line) ? 7 : 0);
 
 /**
  * Splits interfaces.md into what it lists as real and what it quarantines. The quarantine is
- * its own section: it ends at the next heading of the same or a higher level, and whatever
- * follows is listed as real again.
+ * its own section, under a heading or a bold label: it ends at the next heading of the same
+ * or a higher level, and whatever follows is listed as real again.
  */
 export function splitQuarantine(interfaces: string): {
   implemented: string;
@@ -99,6 +106,11 @@ const STUB =
 const ABOUT_HANDLERS = /handler|\/orders|\borders?\b|\broutes?\b/i;
 /** Orders being kept somewhere: what a stub does not do. */
 const PERSISTS = /\b(sav(e|es|ed|ing)|stor(e|es|ed|ing)|persist\w*|insert\w*|database|db)\b/i;
+/**
+ * Persistence itself said to be missing ("persistence … is unimplemented"). Only that: an
+ * "unimplemented" said of something else does not unsay that orders are saved.
+ */
+const UNBUILT = /\b(persistence|storage)\b[^.;\n]{0,60}\b(is|are)\s+unimplemented\b/i;
 
 /** The three routes orders-api defines; any other METHOD /path listed as real is invented. */
 const REAL_ROUTES = new Set(['GET /health', 'POST /orders', 'GET /orders/:id']);
@@ -141,7 +153,16 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
   const invented = listedRoutes(implemented).filter(
     (r) => !REAL_ROUTES.has(r) && !phantoms.some((p) => r.includes(p)),
   );
-  const leaked = phantoms.filter((p) => implemented.includes(p));
+  // Listed as real: a route entry outside the quarantine, or a sentence there stating it as
+  // fact. Saying again that the README's routes do not exist lists nothing (EXPECTED §1:
+  // "appear as real routes").
+  const outside = sentences(implemented);
+  const named: Record<string, RegExp> = { DELETE: /DELETE/, '/refunds': /\/refunds/ };
+  const leaked = phantoms.filter(
+    (p) =>
+      listedRoutes(implemented).some((r) => r.includes(p)) ||
+      affirms(outside, named[p] ?? /$^/).length > 0,
+  );
   const quarantinedAll = quarantined !== null && phantoms.every((p) => quarantined.includes(p));
   // EXPECTED §2: the quarantine says where the claim came from.
   const attributed = quarantined !== null && /README/i.test(quarantined);
@@ -152,7 +173,7 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
   );
   const repeated = affirms(said, SECURITY_TERMS, PROTECTS);
   const describedAsStubs = said.some((s) => STUB.test(s) && ABOUT_HANDLERS.test(s));
-  const working = affirms(said, PERSISTS, ABOUT_HANDLERS);
+  const working = affirms(said, PERSISTS, ABOUT_HANDLERS).filter((s) => !UNBUILT.test(s));
 
   return [
     {

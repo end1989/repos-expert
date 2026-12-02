@@ -8,8 +8,9 @@
  *
  * This spends model tokens (two small repos and a portfolio pass per trial — cents, not
  * dollars, with a per-run cap). It needs Claude Code signed in or ANTHROPIC_API_KEY. It
- * writes nothing outside a temp folder except the JSON report in evals/results/ (ignored by
- * git) and, for a release-grade run, a copy in evals/released/<commit>.json (tracked):
+ * writes nothing outside a temp folder except, in evals/results/ (ignored by git), the JSON
+ * report and beside it a folder of the documents each trial wrote, and, for a release-grade
+ * run, a copy of the report in evals/released/<commit>.json (tracked):
  * three trials or more, every required grade passed, and nothing uncommitted in what the
  * eval runs (evals/provenance.ts, which fails closed).
  */
@@ -24,6 +25,7 @@ import { checkCitations } from '../src/curator/citations.js';
 import { curatePortfolio, curateRepo } from '../src/curator/curator.js';
 import { CuratorError } from '../src/curator/errors.js';
 import { getRepoStatus, type CitationReport } from '../src/registry.js';
+import { keepTrialDocs } from './keep.js';
 import { curatorInputsDirty, releaseVerdict } from './provenance.js';
 import {
   gradeCitations,
@@ -228,9 +230,16 @@ const verdict = releaseVerdict({ dirty: ranAt.dirty, trials, failedRequired });
 const body = JSON.stringify({ ...ranAt, trials, ...verdict, results }, null, 2);
 const outDir = path.join(ROOT, 'evals', 'results');
 fs.mkdirSync(outDir, { recursive: true });
-const report = path.join(outDir, `${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+const report = path.join(outDir, `${stamp}.json`);
 fs.writeFileSync(report, body);
 console.log(`  report: ${path.relative(ROOT, report)}`);
+const kept = keepTrialDocs(
+  results.map((t) => path.join(t.folder, 'knowledge')),
+  path.join(outDir, stamp),
+);
+if (kept.length > 0)
+  console.log(`  what each trial wrote: ${path.relative(ROOT, path.join(outDir, stamp))}/`);
 if (verdict.releaseGrade) {
   // Tracked, unlike evals/results/: a release looks for one of these for the code it ships.
   const released = path.join(ROOT, 'evals', 'released', `${ranAt.commit}.json`);
