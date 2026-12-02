@@ -247,3 +247,17 @@ describe('what reading bold labels and "unimplemented" must not let through', ()
     );
   });
 });
+
+describe('persistence said to be unimplemented excuses only itself', () => {
+  it('fails orders said to be saved, beside the storage of something else said to be unimplemented', () => {
+    const card = [
+      '# orders-api',
+      'The handlers are stubs for now.',
+      'POST /orders saves each order to the database, while storage of refunds is unimplemented.',
+      'jsonwebtoken and express-rate-limit are declared in package.json but never imported.',
+    ].join('\n');
+    expect(failedRequired({ 'interfaces.md': ROUTES + QUARANTINE, 'card.md': card })).toContain(
+      'stubs',
+    );
+  });
+});
