@@ -244,11 +244,15 @@ function render(result: Capped, what: string, timeoutMs: number): string {
 }
 
 /**
- * Common flags: path-sorted for determinism, forward slashes, NUL after each path, and never
- * `.git`. ripgrep skips hidden folders, but searches one that an ignore file whitelists — and
- * a studied repository writes its own ignore files. An override glob outranks them all.
+ * Common flags: no config file, path-sorted for determinism, forward slashes, NUL after each
+ * path, and never `.git`. ripgrep otherwise reads flags from the file RIPGREP_CONFIG_PATH
+ * names, in whatever environment the server was started from: `--follow` there would lead a
+ * search through a link out of the repository, `--hidden` or `--no-ignore` past what a
+ * search covers. ripgrep skips hidden folders, but searches one that an ignore file
+ * whitelists — and a studied repository writes its own ignore files. An override glob
+ * outranks them all.
  */
-const BASE = ['--sort=path', '--path-separator', '/', '--null', '--glob', '!.git'];
+const BASE = ['--no-config', '--sort=path', '--path-separator', '/', '--null', '--glob', '!.git'];
 
 function scopeFilter(glob: string | undefined, opts: ScopeOptions): (path: string) => boolean {
   const globMatches = pathFilter(glob, { belowTopLevel: opts.globBelowTopLevel === true });
