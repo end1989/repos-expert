@@ -32,9 +32,11 @@ Then `expert refresh <name>` studies a project, and Claude Desktop can answer ab
 ## How it works
 
 `expert curate` sends a read-only Claude agent into each repository to write five
-markdown docs — read-only in code, not by request: the agent's session has the Read, Glob
-and Grep tools and nothing else, cannot read outside the repository it is studying, and
-loads none of your own settings, hooks or MCP servers: what it does (`card`), how it's built (`architecture`), where everything
+markdown docs. It is read-only in code, not by request: the agent's session has the Read,
+Glob and Grep tools and nothing else, cannot read outside the repository it is studying,
+and loads none of your own settings, hooks or MCP servers. (That is true of every release
+after 0.1.14; 0.1.14 and earlier did not confine it — see [SECURITY.md](SECURITY.md).)
+The five docs say what it does (`card`), how it's built (`architecture`), where everything
 lives (`map`), what was recently worked on (`activity`), and its verified contract
 surface — routes, commands, exports, env vars, data models, each citing the file and
 line that defines it (`interfaces`). A final pass maps the relationships between them.

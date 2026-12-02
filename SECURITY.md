@@ -15,6 +15,16 @@ release and noted in [CHANGELOG.md](CHANGELOG.md); you will be credited if you w
 Only the latest release on npm receives fixes. The project is pre-1.0; there are no
 maintenance branches.
 
+**0.1.14 and earlier do not confine the curator: upgrade.** Those versions started the
+curator with `allowedTools: ['Read', 'Glob', 'Grep']` and
+`permissionMode: 'bypassPermissions'`, which pre-approves those three tools and withholds
+none of the others. The agent studying a repository could also run commands (Bash), write
+and edit files, fetch URLs and use every MCP server configured on the machine, and it
+loaded the studied repository's own `.claude/` settings and hooks — while reading text that
+anyone who can commit to that repository wrote, and that can be written to steer it. Every
+release after 0.1.14 runs it as invariant 1 below describes. Check with
+`expert --version`.
+
 ## Threat model
 
 `repos-expert` is a local CLI and a local MCP server. There is no account, no telemetry,
