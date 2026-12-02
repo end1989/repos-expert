@@ -342,6 +342,14 @@ vetted. See the first two Security entries below, and SECURITY.md.
   the repository's folder. The portfolio documents' citations are now checked too, against
   the repos folder, and the broken ones recorded in `portfolio-meta.json`; README's "every
   citation is checked" was true only of each repo's documents.
+- **A cited range may end on the line Read shows after a final newline.** The range one
+  line past the end kept coming back after the prompt said not to (four of twelve kept eval
+  trials). Run against the real runtime, Claude Code's Read tool numbers an empty line after
+  a file's final newline, as editors do: an 8-line file shows a 9, and the curator cited
+  the whole file as `src/worker.js:1-9`. The citation check now lets a range end there. The
+  same line cited alone still fails, as does anything past it or in a file without a final
+  newline. Regraded with this check, eleven of the twelve kept trials pass every grade; the
+  twelfth cites `src/worker.js:8` without its repository, from before the prompt said how.
 - **The portfolio pass follows each HTTP call to the handler that would serve it**,
   matching the request the way the framework does: a route with a parameter answers paths
   never registered by name, so "no route has that name" does not mean the call fails. It

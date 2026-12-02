@@ -56,6 +56,28 @@ describe('checkCitations', () => {
     ]);
   });
 
+  it('lets a range end on the empty line Read shows after a final newline', () => {
+    // Claude Code's Read tool numbers that line: for this 9-line file it shows a "10", so a
+    // curator citing the whole file wrote src/server.js:1-10 (four eval trials did).
+    expect(checkCitations(repo, { 'map.md': 'src/server.js:1-10' })).toEqual({
+      checked: 1,
+      broken: [],
+    });
+  });
+
+  it('still reports that empty line cited alone, a range past it, or one in a file without it', () => {
+    fs.writeFileSync(path.join(repo, 'src', 'no-eol.js'), 'a\nb\nc');
+    const report = checkCitations(repo, {
+      'map.md': 'src/server.js:10; src/server.js:1-11; src/server.js:10-11; src/no-eol.js:1-4',
+    });
+    expect(report.broken.map((b) => [b.citation, b.reason])).toEqual([
+      ['src/server.js:10', 'the file has 9 lines'],
+      ['src/server.js:1-11', 'the file has 9 lines'],
+      ['src/server.js:10-11', 'the file has 9 lines'],
+      ['src/no-eol.js:1-4', 'the file has 3 lines'],
+    ]);
+  });
+
   it('reports a file that does not exist', () => {
     const report = checkCitations(repo, { 'architecture.md': 'see src/routes/orders.js:12' });
     expect(report.broken).toEqual([

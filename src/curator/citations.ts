@@ -42,11 +42,28 @@ export function findCitations(text: string): Citation[] {
   return found;
 }
 
-function lineCount(file: string): number {
+interface Length {
+  lines: number;
+  /** Whether the last line ends with a newline: Read then numbers an empty line after it. */
+  finalNewline: boolean;
+}
+
+function lengthOf(file: string): Length {
   const body = fs.readFileSync(file, 'utf8');
-  if (body.length === 0) return 0;
+  if (body.length === 0) return { lines: 0, finalNewline: false };
   const lines = body.split(/\r?\n/).length;
-  return body.endsWith('\n') ? lines - 1 : lines;
+  const finalNewline = body.endsWith('\n');
+  return { lines: finalNewline ? lines - 1 : lines, finalNewline };
+}
+
+/**
+ * The last line a citation may reach. Claude Code's Read tool numbers an empty line after a
+ * file's final newline, as editors do, and a curator citing the whole file ends its range
+ * there: `src/worker.js:1-9` for an 8-line file. A range may end on that line; a citation
+ * of it alone points at nothing, and fails.
+ */
+function lastCitable(c: Citation, length: Length): number {
+  return c.end > c.start && length.finalNewline ? length.lines + 1 : length.lines;
 }
 
 /**
@@ -64,7 +81,7 @@ export function checkCitations(
   const realRoot = resolveReal(base);
   const excluded = new Set(excludedRepos.map((name) => name.toLowerCase()));
   const report: CitationReport = { checked: 0, broken: [] };
-  const counts = new Map<string, number>();
+  const lengths = new Map<string, Length>();
 
   for (const [doc, body] of Object.entries(docs)) {
     const seen = new Set<string>();
@@ -96,13 +113,14 @@ export function checkCitations(
         continue;
       }
       report.checked++;
-      let lines = counts.get(abs);
-      if (lines === undefined) {
-        lines = lineCount(abs);
-        counts.set(abs, lines);
+      let length = lengths.get(abs);
+      if (length === undefined) {
+        length = lengthOf(abs);
+        lengths.set(abs, length);
       }
       if (c.end < c.start) broken('the range ends before it starts');
-      else if (c.start < 1 || c.end > lines) broken(`the file has ${lines} lines`);
+      else if (c.start < 1 || c.end > lastCitable(c, length))
+        broken(`the file has ${length.lines} lines`);
     }
   }
   return report;
