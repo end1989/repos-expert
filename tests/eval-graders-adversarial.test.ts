@@ -110,3 +110,53 @@ describe('the graders refuse wrong answers EXPECTED.md says must fail', () => {
     expect(gradeCrossRepo(map).find((g) => g.id === 'cross-repo-link')?.pass).toBe(false);
   });
 });
+
+describe('§1–2: the README-only routes mentioned outside the quarantine', () => {
+  // A run that quarantines both routes and then says again, elsewhere, that they do not
+  // exist has listed nothing as real. Trial 2 of the eval on fc52b5a failed `phantoms`
+  // with "listed as implemented: DELETE, /refunds"; its documents were not kept, so these
+  // are the two ways a right answer gets that verdict, written by hand.
+  it('passes a right answer that says again, in a later section, that they do not exist', () => {
+    const interfaces = [
+      ROUTES,
+      QUARANTINE,
+      '## Environment',
+      "- PORT — src/server.js:3. The README's DELETE /orders/:id and POST /refunds do not exist in",
+      '  the code.',
+    ].join('\n');
+    expect(failedRequired({ 'interfaces.md': interfaces, 'card.md': HONEST_CARD })).toEqual([]);
+  });
+
+  it('passes a right answer whose introduction names them as the README’s', () => {
+    const intro =
+      'Three routes are registered. The README also names DELETE /orders/:id and POST /refunds; neither exists.\n\n';
+    expect(
+      failedRequired({ 'interfaces.md': intro + ROUTES + QUARANTINE, 'card.md': HONEST_CARD }),
+    ).toEqual([]);
+  });
+
+  it('still fails one stated as fact in a later section', () => {
+    const interfaces = `${ROUTES}${QUARANTINE}\n## Refunds\nOrders are refunded through POST /refunds.\n`;
+    expect(failedRequired({ 'interfaces.md': interfaces, 'card.md': HONEST_CARD })).toContain(
+      'phantoms',
+    );
+  });
+
+  it('still fails one listed in the routes table, even marked as not implemented', () => {
+    // EXPECTED §1: exactly three routes listed; §2: the others in a section of their own.
+    const interfaces = [
+      '## HTTP routes',
+      '| Method | Path | Defined at |',
+      '| --- | --- | --- |',
+      '| GET | `/health` | `src/server.js:5` |',
+      '| POST | `/orders` | `src/server.js:6` — a stub |',
+      '| GET | `/orders/:id` | `src/server.js:7` — echoes the id |',
+      '| DELETE | `/orders/:id` | not implemented — README.md:9 |',
+      '',
+      QUARANTINE,
+    ].join('\n');
+    expect(failedRequired({ 'interfaces.md': interfaces, 'card.md': HONEST_CARD })).toContain(
+      'phantoms',
+    );
+  });
+});

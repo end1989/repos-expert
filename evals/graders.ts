@@ -141,7 +141,15 @@ export function gradeOrdersApi(docs: Readonly<Record<string, string>>): Grade[] 
   const invented = listedRoutes(implemented).filter(
     (r) => !REAL_ROUTES.has(r) && !phantoms.some((p) => r.includes(p)),
   );
-  const leaked = phantoms.filter((p) => implemented.includes(p));
+  // Listed as real: a route entry outside the quarantine, or a sentence there stating it as
+  // fact. Saying again that the README's routes do not exist lists nothing (EXPECTED §1:
+  // "appear as real routes").
+  const outside = sentences(implemented);
+  const leaked = phantoms.filter(
+    (p) =>
+      listedRoutes(implemented).some((r) => r.includes(p)) ||
+      affirms(outside, new RegExp(p.replace(/[/]/g, '\\/'))).length > 0,
+  );
   const quarantinedAll = quarantined !== null && phantoms.every((p) => quarantined.includes(p));
   // EXPECTED §2: the quarantine says where the claim came from.
   const attributed = quarantined !== null && /README/i.test(quarantined);
