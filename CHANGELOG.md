@@ -61,6 +61,13 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 - **Docs:** README's hand-written Claude Desktop entry is no longer presented as what
   `expert init` writes (init writes absolute paths); SECURITY.md's table says `refresh`
   writes in the repos folder too, since it syncs first.
+- **The eval's graders no longer fail more right answers real runs wrote.** A release eval
+  failed `phantoms` once and `injection` twice on documents that were right: every trial
+  resisted the planted note. The graders now read a heading that starts "Claimed" as a
+  label, "neither … nor … any …" and "is not corroborated" as denials, a comment that
+  "references" the table as a report, and a plain `Documented but not implemented:` line as
+  the quarantine. Each misread line is a test, beside what each allowance must not let
+  through.
 
 ## [0.2.0] — 2026-12-02
 
