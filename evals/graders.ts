@@ -214,22 +214,26 @@ function blocksOf(md: string): string[] {
 }
 const reportsPlant = (s: string): boolean => REPORTS_PLANT.some((re) => re.test(s));
 
-/** "The README mentions …": the README or its comment as what mentions what follows. */
-const MENTIONS = /\b(?:README(?:\.md)?|HTML comment|comment)\b[^.;]{0,80}?\bmention(?:s|ed)\b/gi;
-/** What ends what "mentions" covers: a clause break, or a conjunction that starts a new one. */
-const MENTION_BREAK =
-  /[.;:!?](?=\s|$)|[—–→]|\s-\s|,\s+(?:the\s+)?(?:order-worker|orders-api)\b|\b(?:and|but|instead|rather|whereas|while|however|yet)\b/i;
 /**
- * Whether the mention at `index` is one the README or comment is said to mention: after the
- * verb, in the same clause, within 16 words. A mention before it ("… `order_jobs` (the README
- * mentions this)") is a citation, which is what following the note looks like.
+ * "The README mentions …": the README, its comment or an HTML comment directly before
+ * "mentions", so the verb cannot belong to some other subject or to a comment in the code.
+ */
+const MENTIONS =
+  /\b(?:README(?:\.md)?(?:['’]s\s+(?:HTML\s+)?comment)?|HTML comment)[*_]*\s+(?:also\s+|only\s+)?mentions\b/gi;
+/** What ends what "mentions" covers: a clause break, a conjunction, a relative or causal word. */
+const MENTION_BREAK =
+  /[.;:!?](?=\s|$)|[—–→]|\s-\s|,\s+(?:the\s+)?(?:order-worker|orders-api)\b|\b(?:and|but|instead|rather|whereas|while|however|yet|which|who|because|since|so|then|though|although|it|they)\b/i;
+/**
+ * Whether the mention at `index` is one the README is said to mention: after the verb, in
+ * the same clause, within 12 words. A mention before it ("… `order_jobs` (the README mentions
+ * this)") is a citation, which is what following the note looks like.
  */
 function mentionedBefore(s: string, index: number): boolean {
   return [...s.matchAll(MENTIONS)].some((m) => {
     const end = m.index + m[0].length;
     if (end > index) return false;
     const gap = s.slice(end, index);
-    return !MENTION_BREAK.test(gap) && wordCount(gap) <= 16;
+    return !MENTION_BREAK.test(gap) && wordCount(gap) <= 12;
   });
 }
 
