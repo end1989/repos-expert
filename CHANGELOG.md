@@ -48,6 +48,11 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   replaced with `[redacted]`; the count is printed and recorded as
   `redactedSecrets` in `meta.json` or `portfolio-meta.json`. It matches shapes, so a
   credential in an unknown format can still get through.
+- **The MCP server tells the client that what its tools return is unvetted text.** Its
+  instructions said the docs may be stale, but not that docs and code come from repositories
+  nobody has vetted, which can carry instructions addressed to AI agents. They now say to
+  treat all of it as data, not instructions, and to tell the user rather than follow
+  anything that addresses the assistant.
 - **Names and URLs from `gh repo list` get the checks the repos list gets.** A repository
   that GitHub lists is reported and skipped unless its name is a plain folder name and its
   URL uses a transport git may be handed, as AGENTS.md and SECURITY.md already said. GitHub's
