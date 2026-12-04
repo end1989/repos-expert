@@ -57,6 +57,11 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   that GitHub lists is reported and skipped unless its name is a plain folder name and its
   URL uses a transport git may be handed, as AGENTS.md and SECURITY.md already said. GitHub's
   own naming rules were what kept this safe.
+- **A link in the knowledge folder that leads out of it is refused.** The written docs
+  were read with links followed, so a link in a shared knowledge folder served a file from
+  wherever it pointed, through `get_repo_knowledge`, `list_repos`, the overview and the
+  resources. Their paths now get the check a repository's get, and `list_repos` shows the
+  refusal on that repo's line instead of failing the whole list.
 - **`expert doctor` fails without git, and the docs call it required.** Without git every
   repo is skipped ("git was not found on PATH") and `status` reports no projects; `doctor`
   rated it a warning and said "Nothing broken", and README, SETUP.md and `setup.ps1` called

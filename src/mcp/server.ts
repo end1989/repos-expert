@@ -38,9 +38,20 @@ export async function requireRepo(cfg: ExpertConfig, name: string): Promise<Repo
   return getRepoStatus(cfg, name);
 }
 
+/**
+ * A written document, or null when there is none. The knowledge folder is meant to be
+ * committed and shared, so a link in it is judged by where it lands, as a repository's are:
+ * one that leads out of the folder is refused, not followed.
+ */
 function knowledgeFile(cfg: ExpertConfig, ...segments: string[]): string | null {
-  const p = path.join(cfg.knowledgeDir, ...segments);
-  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+  const rel = segments.join('/');
+  let real: string;
+  try {
+    real = resolveWithin(cfg.knowledgeDir, rel);
+  } catch {
+    throw new Error(`${rel} leads outside the knowledge folder, so it is not served`);
+  }
+  return fs.existsSync(real) ? fs.readFileSync(real, 'utf8') : null;
 }
 
 function portfolioStalenessBanner(cfg: ExpertConfig, statuses: RepoStatus[]): string {
@@ -83,7 +94,13 @@ export function provenanceFooter(status: RepoStatus): string {
 }
 
 function cardSummary(cfg: ExpertConfig, name: string): string {
-  const card = knowledgeFile(cfg, 'repos', name, 'card.md');
+  let card: string | null;
+  try {
+    card = knowledgeFile(cfg, 'repos', name, 'card.md');
+  } catch (err) {
+    // One repo's card costs that repo its summary, not the whole list.
+    return `(${err instanceof Error ? err.message : String(err)})`;
+  }
   if (card === null) return '(uncurated)';
   const line = card
     .split('\n')
