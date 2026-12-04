@@ -188,6 +188,48 @@ describe('curateMany', () => {
     );
   });
 
+  /** The last line curateMany logs for these outcomes, run one at a time. */
+  async function totalLine(outcomes: Record<string, () => Promise<void>>): Promise<string> {
+    const cfg = makeCfg(makeTempDir('expert-cm-'));
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      lines.push(args.join(' '));
+    });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await curateMany(
+        cfg,
+        Object.keys(outcomes).map(status),
+        async (_cfg, s) => {
+          await outcomes[s.name]!();
+          return { stats: { ...STATS, costUsd: 0.5 }, citations: { checked: 4, broken: [] } };
+        },
+        1,
+      );
+    } finally {
+      log.mockRestore();
+      err.mockRestore();
+    }
+    return lines.at(-1) ?? '';
+  }
+
+  // A timeout carries no run stats, and can be the most expensive run in a batch.
+  const timedOut = async () => {
+    throw new CuratorError('timeout', 'Timed out after 25 minutes and was stopped.');
+  };
+
+  it('says how many failed repos the total leaves out, when their cost was not reported', async () => {
+    expect(await totalLine({ a: async () => {}, b: timedOut, c: timedOut })).toBe(
+      'Spent about $0.50 across 1 repo (the agent runtime’s estimate, not a bill), plus 2 failed repos whose cost it did not report.',
+    );
+  });
+
+  it('says the cost is not known when no run reported one', async () => {
+    expect(await totalLine({ b: timedOut })).toBe(
+      'Spent: not known. The agent runtime did not report the cost of 1 failed repo.',
+    );
+  });
+
   it('flags a repo whose docs cite lines that do not exist', async () => {
     const cfg = makeCfg(makeTempDir('expert-cm-'));
     const lines: string[] = [];

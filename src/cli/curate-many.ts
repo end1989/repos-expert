@@ -21,6 +21,8 @@ export type CurateOne = (cfg: ExpertConfig, status: RepoStatus) => Promise<Curat
 const curateRepo: CurateOne = async (cfg, status) =>
   (await import('../curator/curator.js')).curateRepo(cfg, status);
 
+const failedRepos = (n: number): string => `${n} failed ${n === 1 ? 'repo' : 'repos'}`;
+
 export interface CurateFailure {
   name: string;
   error: string;
@@ -47,6 +49,8 @@ export async function curateMany(
   let finished = 0;
   let spentUsd = 0;
   let measuredRepos = 0;
+  /** Failed repos whose cost the runtime never reported: a timeout carries none. */
+  let unmeasuredFailures = 0;
 
   async function worker(): Promise<void> {
     for (let i = next++; i < total; i = next++) {
@@ -76,6 +80,8 @@ export async function curateMany(
         if (stats !== undefined) {
           spentUsd += stats.costUsd;
           measuredRepos += 1;
+        } else {
+          unmeasuredFailures += 1;
         }
         console.error(
           `FAILED ${status.name}: ${error} (${finished}/${total})${stats !== undefined ? ` — ${describeRun(stats)}` : ''}`,
@@ -87,8 +93,17 @@ export async function curateMany(
   const workers = Math.min(Math.max(1, concurrency), total);
   await Promise.all(Array.from({ length: workers }, () => worker()));
   if (measuredRepos > 0) {
+    // A total that silently leaves out the runs that never reported reads as complete.
+    const leftOut =
+      unmeasuredFailures > 0
+        ? `, plus ${failedRepos(unmeasuredFailures)} whose cost it did not report`
+        : '';
     console.log(
-      `Spent about $${spentUsd.toFixed(2)} across ${measuredRepos} ${measuredRepos === 1 ? 'repo' : 'repos'} (the agent runtime’s estimate, not a bill).`,
+      `Spent about $${spentUsd.toFixed(2)} across ${measuredRepos} ${measuredRepos === 1 ? 'repo' : 'repos'} (the agent runtime’s estimate, not a bill)${leftOut}.`,
+    );
+  } else if (unmeasuredFailures > 0) {
+    console.log(
+      `Spent: not known. The agent runtime did not report the cost of ${failedRepos(unmeasuredFailures)}.`,
     );
   }
   return failures.filter((f): f is CurateFailure => f !== undefined);
