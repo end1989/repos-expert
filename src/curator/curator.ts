@@ -12,7 +12,7 @@ import {
   type RunStats,
 } from '../registry.js';
 import { runClaudeAgent, type AgentRun, type AgentRunner, type RunOpts } from './agent.js';
-import { checkCitations } from './citations.js';
+import { checkCitations, repairCitations } from './citations.js';
 import { redactDocs } from './secrets.js';
 import { CuratorError, isWorthRetrying } from './errors.js';
 import {
@@ -122,6 +122,8 @@ export interface CurationOutcome {
   citations: CitationReport;
   /** Values shaped like a credential taken out of the docs before they were written. */
   redactedSecrets?: number;
+  /** Citations cut to the end of their file before the docs were checked and written. */
+  repairedCitations?: number;
 }
 
 /** Broken citations kept in meta.json — enough to act on, not a dump. */
@@ -156,7 +158,8 @@ export async function curateRepo(
   );
   const { stats } = parsed;
   // Before anything is checked or written: the docs are meant to be committed.
-  const { docs, redacted } = redactDocs(parsed.docs);
+  const { docs: clean, redacted } = redactDocs(parsed.docs);
+  const { docs, repaired } = repairCitations(status.path, clean);
   const citations = checkCitations(status.path, docs);
   const dir = path.join(cfg.knowledgeDir, 'repos', status.name);
   fs.mkdirSync(dir, { recursive: true });
@@ -174,8 +177,9 @@ export async function curateRepo(
       broken: citations.broken.slice(0, MAX_RECORDED_BROKEN),
     },
     ...(redacted > 0 ? { redactedSecrets: redacted } : {}),
+    ...(repaired > 0 ? { repairedCitations: repaired } : {}),
   });
-  return { stats, citations, redactedSecrets: redacted };
+  return { stats, citations, redactedSecrets: redacted, repairedCitations: repaired };
 }
 
 const MANIFEST_FILES = ['package.json', 'pyproject.toml', 'go.mod', 'Cargo.toml', 'pom.xml'];
@@ -225,9 +229,14 @@ export async function curatePortfolio(
     PORTFOLIO_FILES,
   );
   const { stats } = parsed;
-  const { docs, redacted } = redactDocs(parsed.docs);
+  const { docs: clean, redacted } = redactDocs(parsed.docs);
   // The portfolio docs cite across the collection ("order-worker/src/worker.js:8"), so they
-  // are checked against the repos folder, as each repo's docs are against the repo.
+  // are repaired and checked against the repos folder, as each repo's docs are against the
+  // repo; a path written without its repo's folder gets it when only one repo holds it.
+  const { docs, repaired } = repairCitations(cfg.reposDir, clean, {
+    acrossRepos: true,
+    excludedRepos: cfg.excludeRepos,
+  });
   const citations = checkCitations(cfg.reposDir, docs, cfg.excludeRepos);
   fs.mkdirSync(cfg.knowledgeDir, { recursive: true });
   for (const file of PORTFOLIO_FILES) {
@@ -249,6 +258,7 @@ export async function curatePortfolio(
           broken: citations.broken.slice(0, MAX_RECORDED_BROKEN),
         },
         ...(redacted > 0 ? { redactedSecrets: redacted } : {}),
+        ...(repaired > 0 ? { repairedCitations: repaired } : {}),
       },
       null,
       2,

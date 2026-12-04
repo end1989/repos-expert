@@ -83,7 +83,9 @@ the code wins and keeps live search beside the summaries. What this project does
   route, command or export; after each run those citations are checked against the
   repository, and any that point at nothing are recorded in `meta.json` and printed. The
   portfolio documents' citations are checked against the repos folder and recorded in
-  `portfolio-meta.json`.
+  `portfolio-meta.json`. Two slips are repaired first, and counted: a range that starts on
+  a real line but runs past the end of the file is cut there, and a portfolio citation
+  missing its repo's folder (`src/worker.js:8`) gets it when only one repo has those lines.
 - **Nothing shaped like a credential is written.** The curator can read a gitignored `.env`
   in a working copy, and the docs are meant to be committed. The prompt says never to copy a
   secret, and before any doc is written, values in known key formats (`sk-…`, `ghp_…`,

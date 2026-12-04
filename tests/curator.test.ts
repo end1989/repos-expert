@@ -303,6 +303,21 @@ describe('curateRepo', () => {
     expect(readMeta(cfg.knowledgeDir, 'alpha')?.redactedSecrets).toBe(1);
   });
 
+  it('cuts a citation running past the end of a file, and records how many it repaired', async () => {
+    const cfg = makeCfg(makeTempDir('expert-cur-'));
+    repoWithOneCommit(cfg);
+    // a.ts is one line long.
+    const overrun = allDocs.replace('# card body', '# card body\nSee a.ts:1-40.');
+    const returned = await curateRepo(cfg, await getRepoStatus(cfg, 'alpha'), async () =>
+      done(overrun),
+    );
+    const card = fs.readFileSync(path.join(cfg.knowledgeDir, 'repos', 'alpha', 'card.md'), 'utf8');
+    expect(card).toContain('See a.ts:1.');
+    expect(returned.repairedCitations).toBe(1);
+    expect(readMeta(cfg.knowledgeDir, 'alpha')?.repairedCitations).toBe(1);
+    expect(returned.citations.broken).toEqual([]);
+  });
+
   it('records no redactions when there were none', async () => {
     const cfg = makeCfg(makeTempDir('expert-cur-'));
     repoWithOneCommit(cfg);
@@ -394,7 +409,8 @@ describe('curatePortfolio', () => {
 
   it('checks the portfolio docs’ citations against the repos folder and records the broken ones', async () => {
     // The portfolio pass runs in the folder that holds every repo, so its citations name the
-    // repo first. One without it, or past the end of a file, does not resolve.
+    // repo first. One that no repo holds, or that starts past the end of a file, does not
+    // resolve, and is not repaired.
     const cfg = makeCfg(makeTempDir('expert-cur-'));
     curatedAlpha(cfg);
     await curatePortfolio(cfg, async () =>
@@ -403,7 +419,7 @@ describe('curatePortfolio', () => {
           '===FILE: portfolio.md===',
           'alpha is a package (alpha/package.json:1).',
           '===FILE: cross-repo-map.md===',
-          'Started from src/app.js:1, and named in alpha/package.json:1-2.',
+          'Started from src/app.js:1, and named in alpha/package.json:3-4.',
         ].join('\n'),
       ),
     );
@@ -412,9 +428,36 @@ describe('curatePortfolio', () => {
     );
     expect(meta.citations.checked).toBe(3);
     expect(meta.citations.broken.map((b: { citation: string }) => b.citation).sort()).toEqual([
-      'alpha/package.json:1-2',
+      'alpha/package.json:3-4',
       'src/app.js:1',
     ]);
+    expect(meta.repairedCitations).toBeUndefined();
+  });
+
+  it('repairs a portfolio citation missing its repo folder, or running past the end, and records how many', async () => {
+    const cfg = makeCfg(makeTempDir('expert-cur-'));
+    curatedAlpha(cfg);
+    fs.mkdirSync(path.join(cfg.reposDir, 'alpha', 'config'));
+    fs.writeFileSync(path.join(cfg.reposDir, 'alpha', 'config', 'app.json'), '{}\n');
+    await curatePortfolio(cfg, async () =>
+      done(
+        [
+          '===FILE: portfolio.md===',
+          'p',
+          '===FILE: cross-repo-map.md===',
+          'alpha names itself (alpha/package.json:1-5); see also config/app.json:1.',
+        ].join('\n'),
+      ),
+    );
+    // config/app.json exists only in alpha, so the bare path gets alpha's folder.
+    const map = fs.readFileSync(path.join(cfg.knowledgeDir, 'cross-repo-map.md'), 'utf8');
+    expect(map).toContain('(alpha/package.json:1)');
+    expect(map).toContain('see also alpha/config/app.json:1.');
+    const meta = JSON.parse(
+      fs.readFileSync(path.join(cfg.knowledgeDir, 'portfolio-meta.json'), 'utf8'),
+    );
+    expect(meta.repairedCitations).toBe(2);
+    expect(meta.citations.broken).toEqual([]);
   });
 
   it('records nothing about a cited file in an excluded repo, not even its length', async () => {

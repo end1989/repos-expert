@@ -49,6 +49,8 @@ export interface RepoMeta {
   citations?: CitationReport;
   /** Values shaped like a credential taken out of the docs before they were written. */
   redactedSecrets?: number;
+  /** Citations repaired before the docs were checked (a range cut to the end of its file). */
+  repairedCitations?: number;
 }
 
 /** meta.json is read on every MCP call, so a malformed one must read as "not curated", not crash. */
@@ -78,6 +80,7 @@ const MetaFile = z.object({
     .optional(),
   /** Values shaped like a credential taken out of the docs before they were written. */
   redactedSecrets: z.number().optional(),
+  repairedCitations: z.number().optional(),
 });
 
 export interface RepoStatus {
