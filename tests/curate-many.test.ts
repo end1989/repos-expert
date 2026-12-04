@@ -257,6 +257,27 @@ describe('curateMany', () => {
     );
   });
 
+  it('says how many citations were repaired before the check', async () => {
+    const cfg = makeCfg(makeTempDir('expert-cm-'));
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      lines.push(args.join(' '));
+    });
+    try {
+      await curateMany(
+        cfg,
+        [status('a')],
+        async () => ({ stats: STATS, citations: { checked: 3, broken: [] }, repairedCitations: 2 }),
+        1,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lines[0]).toBe(
+      'curated a (1/1) — $0.84, 2.9 min, 41 turns; 2 citations cut to the end of their file (see meta.json)',
+    );
+  });
+
   it('prints no cost line when nothing was measured', async () => {
     const cfg = makeCfg(makeTempDir('expert-cm-'));
     const lines: string[] = [];

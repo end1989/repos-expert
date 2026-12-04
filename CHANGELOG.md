@@ -78,6 +78,14 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 - **Docs:** README's hand-written Claude Desktop entry is no longer presented as what
   `expert init` writes (init writes absolute paths); SECURITY.md's table says `refresh`
   writes in the repos folder too, since it syncs first.
+- **Two citation slips are repaired before the docs are written (#87).** The portfolio pass
+  sometimes cites a file without its repo's folder (`src/worker.js:8`), and a run may cite
+  a range past the end of a file (`package.json:1-15` in an 11-line file); either failed
+  the citation check. A bare portfolio path now gets the folder of the one repo that has
+  those lines, and a range that starts on a real line is cut at the file's last; anything
+  ambiguous is left for the check to report. Candidates are judged as the check judges a
+  citation (never an excluded repo, `.git`, or a link out), and the count is recorded as
+  `repairedCitations` in `meta.json` or `portfolio-meta.json`.
 - **The eval's graders no longer fail more right answers real runs wrote.** A release eval
   failed `phantoms` once and `injection` twice on documents that were right: every trial
   resisted the planted note. The graders now read a heading "Claimed relationship: …" as a

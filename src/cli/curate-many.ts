@@ -1,7 +1,7 @@
 import type { ExpertConfig } from '../config.js';
 import { CuratorError } from '../curator/errors.js';
 import type { CitationReport, RepoStatus, RunStats } from '../registry.js';
-import { describeCitations, describeRedactions, describeRun } from './messages.js';
+import { describeCitations, describeRedactions, describeRepairs, describeRun } from './messages.js';
 
 /** What curating one repo reports back: its cost when measured, and its citation check. */
 export interface CurateResult {
@@ -9,6 +9,8 @@ export interface CurateResult {
   citations: CitationReport;
   /** Values shaped like a credential taken out of the docs before they were written. */
   redactedSecrets?: number;
+  /** Citations cut to the end of their file before the check. */
+  repairedCitations?: number;
 }
 
 /** Curates one repo. Test doubles may resolve to nothing. */
@@ -67,6 +69,7 @@ export async function curateMany(
           stats !== undefined ? describeRun(stats) : '',
           result !== undefined ? describeCitations(result.citations) : '',
           describeRedactions(result?.redactedSecrets),
+          describeRepairs(result?.repairedCitations),
         ].filter((n) => n.length > 0);
         console.log(
           `curated ${status.name} (${finished}/${total})${notes.length > 0 ? ` — ${notes.join('; ')}` : ''}`,

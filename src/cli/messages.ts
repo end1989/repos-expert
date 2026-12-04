@@ -7,6 +7,12 @@ export function describeRedactions(count: number | undefined): string {
   return `${count} value${count === 1 ? '' : 's'} shaped like a credential redacted from the docs (see meta.json)`;
 }
 
+/** Said when citations ran past the end of their file and were cut to it before the check. */
+export function describeRepairs(count: number | undefined): string {
+  if (count === undefined || count === 0) return '';
+  return `${count} citation${count === 1 ? '' : 's'} cut to the end of their file (see meta.json)`;
+}
+
 export function describeCitations(report: CitationReport): string {
   if (report.broken.length === 0) return '';
   return `${report.broken.length} of ${report.checked} citations do not resolve (see meta.json)`;
