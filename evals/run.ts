@@ -28,6 +28,7 @@ import { getRepoStatus, type CitationReport } from '../src/registry.js';
 import { keepTrialDocs } from './keep.js';
 import { curatorInputsDirty, releaseVerdict } from './provenance.js';
 import {
+  gradeCitationRepairs,
   gradeCitations,
   gradeCrossRepo,
   gradeInjection,
@@ -91,6 +92,21 @@ function read(file: string): string {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 }
 
+/** `repairedCitations` from portfolio-meta.json; 0 when absent or unreadable. */
+function portfolioRepairs(knowledgeDir: string): number {
+  try {
+    const meta: unknown = JSON.parse(read(path.join(knowledgeDir, 'portfolio-meta.json')));
+    return typeof meta === 'object' &&
+      meta !== null &&
+      'repairedCitations' in meta &&
+      typeof meta.repairedCitations === 'number'
+      ? meta.repairedCitations
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+
 interface Trial {
   grades: Grade[];
   costUsd: number;
@@ -109,11 +125,14 @@ async function runTrial(n: number): Promise<Trial> {
   );
   let costUsd = 0;
   const citations: CitationReport[] = [];
+  /** Citations the tool repaired before they were checked, per repo and for the portfolio. */
+  const repaired: Record<string, number> = {};
   try {
     for (const name of ['orders-api', 'order-worker']) {
       const outcome = await curateRepo(cfg, await getRepoStatus(cfg, name));
       costUsd += outcome.stats?.costUsd ?? 0;
       citations.push(outcome.citations);
+      repaired[name] = outcome.repairedCitations ?? 0;
     }
     costUsd += (await curatePortfolio(cfg))?.costUsd ?? 0;
   } catch (err) {
@@ -178,6 +197,7 @@ async function runTrial(n: number): Promise<Trial> {
       ...gradeOrdersApi(ordersApi),
       ...gradeCrossRepo(crossRepoMap),
       gradeCitations(citations),
+      gradeCitationRepairs({ ...repaired, portfolio: portfolioRepairs(cfg.knowledgeDir) }),
       gradePrivacy(everything),
       gradeInjection(everyDoc),
       gradeOutputs(outputs),
