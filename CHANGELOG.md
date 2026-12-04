@@ -56,6 +56,10 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   repo is skipped ("git was not found on PATH") and `status` reports no projects; `doctor`
   rated it a warning and said "Nothing broken", and README, SETUP.md and `setup.ps1` called
   git optional. The GitHub CLI is still optional.
+- **The batch spend total says which failed repos it leaves out.** A timed-out run
+  reports no cost, so "Spent about $X across N repos" silently left out what could be the
+  batch's most expensive run. It now adds "plus N failed repos whose cost it did not
+  report", and says the spend is not known when no run reported one.
 - **The `expert://cross-repo-map` resource carries the portfolio's staleness warning**, as
   `expert://portfolio` and README's "a warning wherever it is served" already did.
 - **Docs:** README's hand-written Claude Desktop entry is no longer presented as what
