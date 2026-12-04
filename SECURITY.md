@@ -167,6 +167,17 @@ Said plainly, because a control is only useful if you know where it stops:
   version-control folder, so a pattern such as `**/*` returns file names inside `.git`
   (branch names among them, which the prompt carries anyway). Contents stay out: Read and
   Grep refuse `.git`, and refusing `**/*` would cost the curator its most ordinary call.
+- **A hard link passes for a file in the repository.** Confinement judges a path by where
+  it lands once links are followed, and a hard link leads nowhere: it *is* the file, which
+  may also appear elsewhere on the same volume. git never creates one, but a folder copied
+  into the repos folder can carry one, and the curator, the MCP server and the citation
+  check then read it as part of that repository (`src/paths.ts`,
+  `src/curator/confine.ts`).
+- **A path is checked, then opened.** The hook judges a path when the curator asks for it,
+  and the runtime opens it afterwards; the MCP server, likewise, resolves a path before it
+  reads it. A process that swaps a folder inside a repository for a link in between could
+  have a read land outside. That needs something already writing into the repos folder
+  while a run is in progress.
 - **HTTP mode's token is a static bearer token**, not MCP's OAuth authorization, and TLS is
   your tunnel's job. Treat the token like a password.
 - **Staleness is commit-level.** Uncommitted changes in a working copy are not detected.
