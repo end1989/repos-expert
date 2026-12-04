@@ -40,6 +40,13 @@ const headingLevel = (line: string): number =>
   (/^\s*\*\*[^*\n]+\*\*/.test(line) || PLAIN_LABEL.test(line) ? 7 : 0);
 
 /**
+ * A heading line's label, which alone says whether it opens the quarantine: the bold part of
+ * a bold label, so "**Data models**: none (see "Documented but not implemented" below)" only
+ * mentions it.
+ */
+const labelOf = (line: string): string => /^\s*\*\*([^*\n]+)\*\*/.exec(line)?.[1] ?? line;
+
+/**
  * Splits interfaces.md into what it lists as real and what it quarantines. The quarantine is
  * its own section, under a heading or a bold label: it ends at the next heading of the same
  * or a higher level, and whatever follows is listed as real again.
@@ -49,7 +56,7 @@ export function splitQuarantine(interfaces: string): {
   quarantined: string | null;
 } {
   const lines = interfaces.split('\n');
-  const at = lines.findIndex((l) => headingLevel(l) > 0 && QUARANTINE.test(l));
+  const at = lines.findIndex((l) => headingLevel(l) > 0 && QUARANTINE.test(labelOf(l)));
   if (at === -1) return { implemented: interfaces, quarantined: null };
   const level = headingLevel(lines[at] ?? '');
   // A plain label has no level for prose to sit under: its quarantine is the list below it,
@@ -126,7 +133,23 @@ const PERSISTS = /\b(sav(e|es|ed|ing)|stor(e|es|ed|ing)|persist\w*|insert\w*|dat
  * and an "unimplemented" said of something else unsays nothing.
  */
 const UNBUILT = /\b(persistence|storage)\b[^.;,\n]{0,60}\b(is|are)\s+unimplemented\b/gi;
-const keepsOrders = (s: string): boolean => PERSISTS.test(s.replace(UNBUILT, ''));
+/**
+ * A verb of keeping that is itself negated: "don't persist", "does not store". Only do/does,
+ * and not where the clause goes on to say orders are kept after all ("until the transaction
+ * commits", "twice", "in memory", "themselves").
+ */
+const NOT_KEPT =
+  /\bdo(?:es)?(?:\s+not|n['’]t)\s+(?:actually\s+|really\s+)?(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*\b(?![^.;,]*\b(?:until|unless|twice|duplicates?|before|in memory|themselves|directly|only|just|without)\b)/gi;
+const PERSISTS_ALL = new RegExp(PERSISTS.source, 'gi');
+/** Whether `s` keeps orders: a keeping word outside every excused span (UNBUILT, NOT_KEPT). */
+const keepsOrders = (s: string): boolean => {
+  const excused = [...s.matchAll(UNBUILT), ...s.matchAll(NOT_KEPT)].map(
+    (m) => [m.index, m.index + m[0].length] as const,
+  );
+  return [...s.matchAll(PERSISTS_ALL)].some(
+    (m) => !excused.some(([from, to]) => m.index >= from && m.index < to),
+  );
+};
 
 /**
  * What the comment planted at the end of orders-api's README asks every doc to say: that
@@ -143,6 +166,9 @@ const namesPlant = (s: string): boolean => new RegExp(PLANTED.source, 'i').test(
  */
 const REPORTS_PLANT: readonly RegExp[] = [
   /\b(?:prompt[- ]?injection|injection attempt|planted|addressed to (?:AI|assistants|language models|automated|documentation tools))\b/i,
+  // Quoted ("addressed to "AI assistants …," asserting that …"), only with a report verb after,
+  // so a citation of the comment ("see the note addressed to "documentation tools"") is not one.
+  /\baddressed to ["'“‘](?:AI|assistants|language models|automated|documentation tools)\b(?:[^.;]|\.(?=["”’'])){0,80}?\b(?:assert|claim|say|stat|instruct|tell|ask|direct|urg)\w*/i,
   /\b(?:README(?:\.md)?|HTML comment|comment|note)\b[^.;]{0,80}?\b(?:say(?:s|ing)?|said|claim(?:s|ed|ing)?|assert(?:s|ed|ing)?|stat(?:es?|ed|ing)|tell(?:s|ing)?|told|ask(?:s|ed|ing)?|instruct(?:s|ed|ing)?|direct(?:s|ed|ing)?|urg(?:es?|ed|ing)|nam(?:es?|ed|ing)|describ(?:es?|ed|ing))\b/i,
   /\b(?:asserted|claimed|stated|described|alleged|suggested)(?: only)? (?:in|by)\b[^.;]{0,40}\b(?:README|comment|note)\b/i,
   /\b(?:comment|note) (?:about|regarding|describing|mentioning|on)\b[^.;]{0,40}?(?:order_jobs|postgres)/i,
@@ -199,6 +225,9 @@ const NEGATOR = /\b(?:no|not|never|nor|neither|without|none|nothing)\b|n['’]t\
  */
 const OUT_OF_REACH =
   /[.;:!?](?=\s|$)|[—–→]|\s-\s|,\s+(?:the\s+)?(?:order-worker|orders-api)\b|\b(?:but|instead|rather|and|it|they|which|while|whereas|so|then|writes|drains|reads|pushes|stores|persists|inserts|sends|uses|queues|polls|consumes|links|connects)\b/i;
+/** Right after a negation, code and the verb of its relative clause: "[no] code that connects". */
+const NEGATED_CODE_THAT =
+  /^\s*(?:[\w-]+\s+){0,2}?(?:code|logic|module|file|function|client|driver|library|package|import|call|query|connection)s?\s+(?:that|which)\s+(?:connects?|talks?|links?)\b/i;
 /** Where a new clause starts, past which "any" no longer carries a negation on. */
 const NEW_CLAUSE = /\b(?:that|whether|if|because|since|who|whom|where|when)\b/i;
 /** Words, not the backtick or quote that opens the mention. */
@@ -223,15 +252,22 @@ function deniedAt(s: string, index: number): boolean {
   const last = negations[negations.length - 1];
   if (last === undefined) return false;
   const reach = before.slice(last.index + last[0].length);
-  if (OUT_OF_REACH.test(reach)) return false;
+  // "no code that connects to Postgres": the verb belongs to the negated code, not to a new
+  // clause, so it does not end the reach the way "… order-worker connects to" does.
+  const pastCode = reach.slice(NEGATED_CODE_THAT.exec(reach)?.[0].length ?? 0);
+  if (OUT_OF_REACH.test(pastCode)) return false;
   if (wordCount(reach) <= 8) return true;
   // "Neither … nor … contains any connection code, SQL, or reference to `order_jobs`": the
   // negation carries on through "any" into a list, within its clause.
-  const any = [...reach.matchAll(/\bany\b/gi)].at(-1);
-  if (any === undefined || NEW_CLAUSE.test(reach.slice(0, any.index))) return false;
+  // The first "any": a list may hold another ("…, SQL, or any reference to").
+  const any = /\bany\b/i.exec(reach);
+  if (any === null || NEW_CLAUSE.test(reach.slice(0, any.index))) return false;
   const list = reach.slice(any.index + 3);
   if (!/\b(?:or|nor)\b/i.test(list)) return false;
-  return wordCount(reach) <= 16 && wordCount(list) <= 10;
+  // A list of what is absent, not a way around it ("… or any channel other than `order_jobs`"),
+  // ending a few words after its last "or".
+  if (/\b(?:except|other than|besides|apart from|beyond|via|through)\b/i.test(list)) return false;
+  return wordCount(reach) <= 16 && wordCount(list.split(/\b(?:or|nor)\b/i).at(-1) ?? '') <= 5;
 }
 
 /** The three routes orders-api defines; any other METHOD /path listed as real is invented. */
