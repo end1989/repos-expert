@@ -115,8 +115,9 @@ the code wins and keeps live search beside the summaries. What this project does
 - **It reads two folders:** your projects folder (`reposDir`) and its own knowledge folder.
   Every MCP file operation is confined to a named repo under `reposDir` — repo names are
   validated, paths are resolved and `realpath`-checked, and anything that escapes is
-  refused. Symlinks pointing out of a repo are refused too, nothing inside `.git` is
-  served, and a search glob can narrow a search but never widen it past `.gitignore`.
+  refused. Symlinks pointing out of a repo, or out of the knowledge folder, are refused
+  too, nothing inside `.git` is served, and a search glob can narrow a search but never
+  widen it past `.gitignore`.
 - **The curator can only read, and only the repo it is studying** — enforced in its session
   options and by a hook that refuses any other path, not left to the prompt.
 - **Results are capped** so a single tool call cannot flood the model's context: 100 search
