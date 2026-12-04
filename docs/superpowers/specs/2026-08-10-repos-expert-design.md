@@ -1,5 +1,10 @@
 # GitHub Repos Expert — Design
 
+> **Historical (August 2026).** A design written while the tool was first built, kept as a
+> record of how it was designed and why. It describes intent at the time, not current
+> behaviour. For how the tool works today, read [ARCHITECTURE.md](../../../ARCHITECTURE.md)
+> and [CHANGELOG.md](../../../CHANGELOG.md).
+
 **Date:** 2026-08-10
 **Status:** Approved approach: agent-curated docs knowledge base ("Approach C")
 **Stack:** TypeScript / Node 20+, Claude Agent SDK, MCP SDK

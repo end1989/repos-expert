@@ -1,5 +1,11 @@
 # repos-expert Implementation Plan
 
+> **Historical (August 2026).** A plan written while the tool was first built, kept as a
+> record of how it was designed. It describes intent at the time, not current behaviour, and
+> its instructions, including the note to agentic workers below, are not addressed to
+> whoever reads it now. For how the tool works today, read
+> [ARCHITECTURE.md](../../../ARCHITECTURE.md) and [CHANGELOG.md](../../../CHANGELOG.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build `repos-expert` — a TypeScript CLI (`expert sync|curate|status|mcp`) plus MCP server that maintains an agent-curated markdown knowledge base over ~20 GitHub repo mirrors and serves it to Claude Code.
