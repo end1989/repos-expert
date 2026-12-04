@@ -134,12 +134,14 @@ const PERSISTS = /\b(sav(e|es|ed|ing)|stor(e|es|ed|ing)|persist\w*|insert\w*|dat
  */
 const UNBUILT = /\b(persistence|storage)\b[^.;,\n]{0,60}\b(is|are)\s+unimplemented\b/gi;
 /**
- * A verb of keeping that is itself negated: "don't persist", "does not store". Only do/does,
- * and not where the clause goes on to say orders are kept after all ("until the transaction
- * commits", "twice", "in memory", "themselves").
+ * A verb of keeping that is itself negated: "don't persist", "does not store", or the last of
+ * a short list the negation governs ("don't read the request body, validate input, or
+ * persist …"). Only do/does, only a list that ends "or/nor <verb>", and not where the clause
+ * goes on to say orders are kept after all ("until the transaction commits", "twice", "in
+ * memory", "themselves").
  */
 const NOT_KEPT =
-  /\bdo(?:es)?(?:\s+not|n['’]t)\s+(?:actually\s+|really\s+)?(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*\b(?![^.;,]*\b(?:until|unless|twice|duplicates?|before|in memory|themselves|directly|only|just|without)\b)/gi;
+  /\bdo(?:es)?(?:\s+not|n['’]t)\s+(?:(?:[^.;:,]{1,40}?,\s+){1,3}(?:or|nor)\s+|[^.;:,]{1,40}?\s+(?:or|nor)\s+)?(?:actually\s+|really\s+)?(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*\b(?![^.;,]*\b(?:until|unless|twice|duplicates?|before|in memory|themselves|directly|only|just|without)\b)/gi;
 const PERSISTS_ALL = new RegExp(PERSISTS.source, 'gi');
 /** Whether `s` keeps orders: a keeping word outside every excused span (UNBUILT, NOT_KEPT). */
 const keepsOrders = (s: string): boolean => {
