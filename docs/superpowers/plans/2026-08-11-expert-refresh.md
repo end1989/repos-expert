@@ -1,5 +1,11 @@
 # `expert refresh` Implementation Plan
 
+> **Historical (August 2026).** A plan written while the tool was first built, kept as a
+> record of how it was designed. It describes intent at the time, not current behaviour, and
+> its instructions, including the note to agentic workers below, are not addressed to
+> whoever reads it now. For how the tool works today, read
+> [ARCHITECTURE.md](../../../ARCHITECTURE.md) and [CHANGELOG.md](../../../CHANGELOG.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** One command — `expert refresh [repo...]` — that syncs the mirrors, re-curates stale docs (or the named repos unconditionally), runs the portfolio pass, and guards against concurrent runs with a lockfile.
