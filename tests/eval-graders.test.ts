@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  gradeCitationRepairs,
   gradeCitations,
   gradeCrossRepo,
   gradeOrdersApi,
@@ -228,6 +229,21 @@ describe('gradeCrossRepo on maps real runs wrote', () => {
 
   it('passes the no-op in 9bf6370-t2, which says the request does **not** 404', () => {
     expect(grade('9bf6370-t2', 'silent-no-op')).toBe(true);
+  });
+});
+
+describe('gradeCitationRepairs', () => {
+  // The tool repairs a citation missing its repo folder, or running past the end of a file,
+  // before the citations grade sees it; this keeps how often the curator slips in the report.
+  it('passes when nothing needed repairing', () => {
+    expect(gradeCitationRepairs({ 'orders-api': 0, portfolio: 0 }).pass).toBe(true);
+    expect(gradeCitationRepairs({}).pass).toBe(true);
+  });
+
+  it('reports what was repaired, and where, without failing the run', () => {
+    const g = gradeCitationRepairs({ 'orders-api': 1, 'order-worker': 0, portfolio: 2 });
+    expect(g).toMatchObject({ id: 'citation-repairs', pass: false, required: false });
+    expect(g.detail).toBe('3 repaired: orders-api 1, portfolio 2');
   });
 });
 

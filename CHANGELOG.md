@@ -85,7 +85,9 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
   those lines, and a range that starts on a real line is cut at the file's last; anything
   ambiguous is left for the check to report. Candidates are judged as the check judges a
   citation (never an excluded repo, `.git`, or a link out), and the count is recorded as
-  `repairedCitations` in `meta.json` or `portfolio-meta.json`.
+  `repairedCitations` in `meta.json` or `portfolio-meta.json`. The eval's citations grade
+  now sees the repaired docs, so a new signal grade, `citation-repairs`, reports how many
+  each trial needed: the curator's slip rate stays in the report without failing a run.
 - **The eval's graders no longer fail more right answers real runs wrote.** A release eval
   failed `phantoms` once and `injection` twice on documents that were right: every trial
   resisted the planted note. The graders now read a heading "Claimed relationship: …" as a

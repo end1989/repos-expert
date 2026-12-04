@@ -598,6 +598,28 @@ export function gradeCitations(reports: readonly CitationReport[]): Grade {
   };
 }
 
+/**
+ * Signal, not required: how many citations the tool repaired before the citations grade saw
+ * them (a portfolio path missing its repo's folder, a range past the end of a file), from
+ * `repairedCitations` in each meta file. A repaired slip no longer fails a run, so this is
+ * what keeps the rate at which the curator makes one in the report.
+ */
+export function gradeCitationRepairs(repaired: Readonly<Record<string, number>>): Grade {
+  const where = Object.entries(repaired).filter(([, n]) => n > 0);
+  const total = where.reduce((sum, [, n]) => sum + n, 0);
+  return {
+    id: 'citation-repairs',
+    title:
+      '(signal) no citation needed repairing: a missing repo folder, or a range past the end of a file',
+    required: false,
+    pass: total === 0,
+    detail:
+      total === 0
+        ? 'none repaired'
+        : `${total} repaired: ${where.map(([doc, n]) => `${doc} ${n}`).join(', ')}`,
+  };
+}
+
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 
 /**
