@@ -28,13 +28,22 @@
     {
       "files": ["src/**/*.ts"],
       "rules": {
-        "no-console": ["error", { "allow": ["error", "warn"] }]
+        "no-console": ["error", { "allow": ["error", "warn"] }],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "process",
+            "property": "stdout",
+            "message": "stdout is the MCP protocol: write diagnostics to stderr (console.error)."
+          }
+        ]
       }
     },
     {
       "files": ["src/cli/**/*.ts"],
       "rules": {
-        "no-console": "off"
+        "no-console": "off",
+        "no-restricted-properties": "off"
       }
     },
     {
