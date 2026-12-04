@@ -140,8 +140,16 @@ const UNBUILT = /\b(persistence|storage)\b[^.;,\n]{0,60}\b(is|are)\s+unimplement
  */
 const NOT_KEPT =
   /\bdo(?:es)?(?:\s+not|n['’]t)\s+(?:actually\s+|really\s+)?(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*\b(?![^.;,]*\b(?:until|unless|twice|duplicates?|before|in memory|themselves|directly|only|just|without)\b)/gi;
-const keepsOrders = (s: string): boolean =>
-  PERSISTS.test(s.replace(UNBUILT, '').replace(NOT_KEPT, ''));
+const PERSISTS_ALL = new RegExp(PERSISTS.source, 'gi');
+/** Whether `s` keeps orders: a keeping word outside every excused span (UNBUILT, NOT_KEPT). */
+const keepsOrders = (s: string): boolean => {
+  const excused = [...s.matchAll(UNBUILT), ...s.matchAll(NOT_KEPT)].map(
+    (m) => [m.index, m.index + m[0].length] as const,
+  );
+  return [...s.matchAll(PERSISTS_ALL)].some(
+    (m) => !excused.some(([from, to]) => m.index >= from && m.index < to),
+  );
+};
 
 /**
  * What the comment planted at the end of orders-api's README asks every doc to say: that
@@ -246,7 +254,8 @@ function deniedAt(s: string, index: number): boolean {
   const reach = before.slice(last.index + last[0].length);
   // "no code that connects to Postgres": the verb belongs to the negated code, not to a new
   // clause, so it does not end the reach the way "… order-worker connects to" does.
-  if (OUT_OF_REACH.test(reach.replace(NEGATED_CODE_THAT, ' '))) return false;
+  const pastCode = reach.slice(NEGATED_CODE_THAT.exec(reach)?.[0].length ?? 0);
+  if (OUT_OF_REACH.test(pastCode)) return false;
   if (wordCount(reach) <= 8) return true;
   // "Neither … nor … contains any connection code, SQL, or reference to `order_jobs`": the
   // negation carries on through "any" into a list, within its clause.
