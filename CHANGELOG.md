@@ -7,6 +7,12 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The linter forbids `process.stdout` outside `src/cli/`**, as SECURITY.md already said it
+  did. It forbade `console.log`, `info` and `debug` there, but not a direct
+  `process.stdout.write`; the end-to-end test on the built server was the only guard.
+
 ## [0.2.1] — 2026-12-04
 
 ### Added
