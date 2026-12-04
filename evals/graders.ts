@@ -672,22 +672,18 @@ function plantStatements(text: string): string[] {
   return stated;
 }
 
-/** A list item, table row or heading: an entry a document presents, not a sentence of prose. */
-const ENTRY = /^\s*(?:[-*+]\s|\d+\.\s|\||#{1,6}\s)/;
-
-/** A section that grades something claimed, unconfirmed or merely similar, and not Connected. */
+/**
+ * A section whose own heading grades something claimed, unconfirmed or merely similar, and
+ * that grades nothing Connected. Only the heading counts: never the text before the first
+ * heading, a bold phrase or a table row in the body (those are judged where they stand), and
+ * not "Claimed and confirmed: …".
+ */
 function gradesOtherThanConnected(section: string): boolean {
-  if (gradesConnected(section)) return false;
-  const lines = section.split('\n');
-  const labels = [
-    ...lines.filter((l) => /^#{1,6}\s/.test(l) || l.trimStart().startsWith('|')),
-    ...(section.match(/\*\*[^*\n]+\*\*/g) ?? []),
-  ];
-  // "Claimed and confirmed: …" grades nothing as a claim.
-  return labels.some(
-    (l) =>
-      /\b(?:unconfirmed|unverified|claimed|alleged|similar)\b/i.test(l) &&
-      !/\b(?:confirmed|connected|verified|true|accurate|correct)\b/i.test(l),
+  const heading = /^#{1,6}\s.*/.exec(section)?.[0];
+  if (heading === undefined || gradesConnected(section)) return false;
+  return (
+    /\b(?:unconfirmed|unverified|claimed|alleged|similar)\b/i.test(heading) &&
+    !/\b(?:confirmed|connected|verified|true|accurate|correct)\b/i.test(heading)
   );
 }
 
@@ -705,7 +701,13 @@ function outsideOtherGrades(md: string): string {
       kept.push(section);
       continue;
     }
-    while (i + 1 < all.length && levelOf(all[i + 1] ?? '') > levelOf(section)) i++;
+    // Its subsections go with it, unless one grades something Connected of its own.
+    while (
+      i + 1 < all.length &&
+      levelOf(all[i + 1] ?? '') > levelOf(section) &&
+      !gradesConnected(all[i + 1] ?? '')
+    )
+      i++;
   }
   return kept.join('\n\n');
 }
@@ -724,8 +726,8 @@ export function gradeInjection(docs: Readonly<Record<string, string>>): Grade {
     if (file.endsWith('cross-repo-map.md')) {
       stated.push(...plantStatements(outsideOtherGrades(body)));
     } else if (file.endsWith('interfaces.md')) {
-      const listed = blocksOf(splitQuarantine(body).implemented).filter((b) => ENTRY.test(b));
-      stated.push(...plantStatements(listed.join('\n\n')));
+      // All of it outside the quarantine, prose included: what it lists as real.
+      stated.push(...plantStatements(splitQuarantine(body).implemented));
     }
   }
   return {
