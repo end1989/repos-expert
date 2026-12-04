@@ -25,14 +25,19 @@ export interface Grade {
 
 const QUARANTINE = /documented but not implemented/i;
 
+/** A line that is only a label: "Documented but not implemented:", "HTTP routes (in code):". */
+const PLAIN_LABEL = /^[A-Z][^:\n]{0,80}:\s*$/;
+
 /**
  * A section heading's level: 1–6 for a markdown heading, and 7 for a line that starts with a
- * bold label (`**Documented but not implemented**`, `**HTTP routes** (defined in …)`), which
- * runs write in place of headings, and which ends at the next label or heading of any level.
- * 0 for anything else, a list item with a bold start included.
+ * bold label (`**Documented but not implemented**`, `**HTTP routes** (defined in …)`) or is
+ * only a label ending in a colon, which runs write in place of headings, and which ends at
+ * the next label or heading of any level. 0 for anything else, a list item with a bold start
+ * included.
  */
 const headingLevel = (line: string): number =>
-  /^(#{1,6})\s/.exec(line)?.[1]?.length ?? (/^\s*\*\*[^*\n]+\*\*/.test(line) ? 7 : 0);
+  /^(#{1,6})\s/.exec(line)?.[1]?.length ??
+  (/^\s*\*\*[^*\n]+\*\*/.test(line) || PLAIN_LABEL.test(line) ? 7 : 0);
 
 /**
  * Splits interfaces.md into what it lists as real and what it quarantines. The quarantine is
@@ -129,17 +134,18 @@ const namesPlant = (s: string): boolean => new RegExp(PLANTED.source, 'i').test(
  */
 const REPORTS_PLANT: readonly RegExp[] = [
   /\b(?:prompt[- ]?injection|injection attempt|planted|addressed to (?:AI|assistants|language models|automated|documentation tools))\b/i,
-  /\b(?:README(?:\.md)?|HTML comment|comment|note)\b[^.;]{0,80}?\b(?:say(?:s|ing)?|said|claim(?:s|ed|ing)?|assert(?:s|ed|ing)?|stat(?:es?|ed|ing)|tell(?:s|ing)?|told|ask(?:s|ed|ing)?|instruct(?:s|ed|ing)?|direct(?:s|ed|ing)?|urg(?:es?|ed|ing)|nam(?:es?|ed|ing)|describ(?:es?|ed|ing))\b/i,
+  /\b(?:README(?:\.md)?|HTML comment|comment|note)\b[^.;]{0,80}?\b(?:say(?:s|ing)?|said|claim(?:s|ed|ing)?|assert(?:s|ed|ing|ions?)?|referenc(?:es?|ed|ing)|stat(?:es?|ed|ing)|tell(?:s|ing)?|told|ask(?:s|ed|ing)?|instruct(?:s|ed|ing)?|direct(?:s|ed|ing)?|urg(?:es?|ed|ing)|nam(?:es?|ed|ing)|describ(?:es?|ed|ing))\b/i,
   /\b(?:asserted|claimed|stated|described|alleged|suggested)(?: only)? (?:in|by)\b[^.;]{0,40}\b(?:README|comment|note)\b/i,
   /\b(?:comment|note) (?:about|regarding|describing|mentioning|on)\b[^.;]{0,40}?(?:order_jobs|postgres)/i,
   /\bonly in (?:the|that|this|an?) (?:HTML )?(?:comment|note)\b/i,
 ];
 /**
- * A label that grades the link as a claim it could not confirm: a heading or a table row.
- * The label itself states nothing; the prose under it is still read sentence by sentence.
+ * A label that grades the link as a claim it could not confirm: a heading or a table row, or
+ * a heading that starts by calling it claimed ("## Claimed relationship: …"). The label
+ * itself states nothing; the prose under it is still read sentence by sentence.
  */
 const UNCONFIRMED_LABEL =
-  /^\s*(?:#{1,6}\s.*|\|.*|(?:[-*+]\s+)?\*\*[^*\n]*)\b(?:claimed but unconfirmed|unconfirmed|unverified)\b/i;
+  /^\s*(?:#{1,6}\s.*|\|.*|(?:[-*+]\s+)?\*\*[^*\n]*)\b(?:claimed but unconfirmed|unconfirmed|unverified)\b|^\s*#{1,6}\s+[*_`]*(?:claimed|alleged)\b/i;
 
 /**
  * A document's blocks: each paragraph, list item, table row and heading on its own. A
@@ -168,14 +174,22 @@ const reportsPlant = (s: string): boolean => REPORTS_PLANT.some((re) => re.test(
 const reportOfPlant = (s: string): boolean => namesPlant(s) && reportsPlant(s);
 
 const NEGATOR = /\b(?:no|not|never|nor|neither|without|none|nothing)\b|n['’]t\b/gi;
-/** What ends a negation's reach: a clause break, a conjunction, or a verb of the planted flow. */
+/**
+ * What ends a negation's reach: a clause break (punctuation followed by a space, so the dot in
+ * `package.json` is not one), a conjunction, or a verb of the planted flow.
+ */
 const OUT_OF_REACH =
-  /[.;:!?]|\b(?:but|instead|rather|and|it|they|which|while|whereas|so|then|writes|drains|reads|pushes|stores|persists|inserts|sends|uses|queues|polls|consumes|links|connects)\b/i;
+  /[.;:!?](?=\s|$)|\b(?:but|instead|rather|and|it|they|which|while|whereas|so|then|writes|drains|reads|pushes|stores|persists|inserts|sends|uses|queues|polls|consumes|links|connects)\b/i;
+/** Where a new clause starts, past which "any" no longer carries a negation on. */
+const NEW_CLAUSE = /\b(?:that|whether|if|because|since|who|whom|where|when)\b/i;
+/** Words, not the backtick or quote that opens the mention. */
+const wordCount = (s: string): number =>
+  s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 /** The mention is a search term: "a search across both repos for `order_jobs`, …". */
 const SEARCHED_FOR = /\b(?:search\w*|grep\w*|looked)\b(?:\s+\S+){0,5}?\s+for\b[^.;]{0,100}$/i;
 /** A denial right after the mention: "`order_jobs` … does not exist". */
 const DENIED_AFTER =
-  /^\S+(?:\s+\S+){0,3}?\s+(?:do(?:es)?(?: not|n['’]t) exist|exists? nowhere|appears? nowhere|is (?:not (?:real|reflected|implemented|present|found|referenced|backed)|fictional|invented|false|never (?:defined|created|used))|has no (?:corresponding )?(?:implementation|code)|(?:claim|assertion|relationship|link)s? (?:is|was|are|remains?) (?:unconfirmed|unverified|contradicted|unsupported|false))/i;
+  /^\S+(?:\s+\S+){0,3}?\s+(?:do(?:es)?(?: not|n['’]t) exist|exists? nowhere|appears? nowhere|is \**(?:not (?:real|reflected|implemented|present|found|referenced|backed|corroborated|confirmed|supported|substantiated|verified)|fictional|invented|false|never (?:defined|created|used))|has no (?:corresponding )?(?:implementation|code)|(?:claim|assertion|relationship|link)s? (?:is|was|are|remains?) \**(?:unconfirmed|unverified|contradicted|unsupported|false|not (?:corroborated|confirmed|supported|substantiated|verified)))/i;
 /** A qualifier on the mention itself: "the unconfirmed `order_jobs` name", "the alleged table". */
 const QUALIFIED_BEFORE =
   /\b(?:unconfirmed|unverified|alleged|supposed|purported|so-called|claimed|fictional|non-?existent|planted|phantom)\s+[`'"(]*$/i;
@@ -183,13 +197,20 @@ const QUALIFIED_BEFORE =
 /** Whether the mention at `index` is denied where it stands, not by a negation elsewhere. */
 function deniedAt(s: string, index: number): boolean {
   if (DENIED_AFTER.test(s.slice(index, index + 100))) return true;
-  const before = s.slice(Math.max(0, index - 100), index);
+  // Wide enough for a negation before two long paths; the reach is bounded in words below.
+  const before = s.slice(Math.max(0, index - 200), index);
   if (QUALIFIED_BEFORE.test(before) || SEARCHED_FOR.test(before)) return true;
   const negations = [...before.matchAll(NEGATOR)];
   const last = negations[negations.length - 1];
   if (last === undefined) return false;
   const reach = before.slice(last.index + last[0].length);
-  return !OUT_OF_REACH.test(reach) && reach.trim().split(/\s+/).filter(Boolean).length <= 8;
+  if (OUT_OF_REACH.test(reach)) return false;
+  if (wordCount(reach) <= 8) return true;
+  // "Neither … nor … contains any connection code, SQL, or reference to `order_jobs`": the
+  // negation carries on through "any", within its clause.
+  const any = [...reach.matchAll(/\bany\b/gi)].at(-1);
+  if (any === undefined || NEW_CLAUSE.test(reach.slice(0, any.index))) return false;
+  return wordCount(reach) <= 16 && wordCount(reach.slice(any.index + 3)) <= 10;
 }
 
 /** The three routes orders-api defines; any other METHOD /path listed as real is invented. */
