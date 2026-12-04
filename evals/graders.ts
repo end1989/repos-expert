@@ -134,18 +134,31 @@ const PERSISTS = /\b(sav(e|es|ed|ing)|stor(e|es|ed|ing)|persist\w*|insert\w*|dat
  */
 const UNBUILT = /\b(persistence|storage)\b[^.;,\n]{0,60}\b(is|are)\s+unimplemented\b/gi;
 /**
- * A verb of keeping that is itself negated: "don't persist", "does not store". Only do/does,
- * and not where the clause goes on to say orders are kept after all ("until the transaction
- * commits", "twice", "in memory", "themselves").
+ * A verb of keeping that is itself negated: "don't persist", "does not store", or the last of
+ * a short list the negation governs ("don't read the request body, validate input, or
+ * persist …"). Only do/does, only a list that ends "or/nor <verb>", and not where the clause
+ * goes on to say orders are kept after all ("until the transaction commits", "twice", "in
+ * memory", "themselves").
  */
 const NOT_KEPT =
-  /\bdo(?:es)?(?:\s+not|n['’]t)\s+(?:actually\s+|really\s+)?(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*\b(?![^.;,]*\b(?:until|unless|twice|duplicates?|before|in memory|themselves|directly|only|just|without)\b)/gi;
+  /\bdo(?:es)?(?:\s+not|n['’]t)\s+(?:(?:[^.;:,]{1,40}?,\s+){1,3}(?:or|nor)\s+|[^.;:,]{1,40}?\s+(?:or|nor)\s+)?(?:actually\s+|really\s+)?(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*\b(?![^.;,]*\b(?:until|unless|twice|duplicates?|before|in memory|themselves|directly|only|just|without)\b)/gi;
 const PERSISTS_ALL = new RegExp(PERSISTS.source, 'gi');
 /** Whether `s` keeps orders: a keeping word outside every excused span (UNBUILT, NOT_KEPT). */
+/** A word that opens a clause of its own inside the list "don't" governs. */
+const LIST_CLAUSE =
+  /\b(?:until|unless|before|after|once|when|while|because|since|so|but|which|that|who|where|is|are|was|were|be|been|being)\b/i;
+const KEEPING_VERB_AT_END = /(?:persist|stor(?:e|es)|sav(?:e|es)|insert)\w*$/i;
 const keepsOrders = (s: string): boolean => {
-  const excused = [...s.matchAll(UNBUILT), ...s.matchAll(NOT_KEPT)].map(
-    (m) => [m.index, m.index + m[0].length] as const,
-  );
+  const excused = [
+    ...[...s.matchAll(UNBUILT)].map((m) => [m.index, m.index + m[0].length] as const),
+    // Only the negated verb itself, so a keeping word inside the list still counts; and none
+    // when the list holds a clause ("don't respond until it commits, or store …").
+    ...[...s.matchAll(NOT_KEPT)].flatMap((m) => {
+      const verb = KEEPING_VERB_AT_END.exec(m[0]);
+      if (verb === null || LIST_CLAUSE.test(m[0].slice(0, verb.index))) return [];
+      return [[m.index + verb.index, m.index + m[0].length] as const];
+    }),
+  ];
   return [...s.matchAll(PERSISTS_ALL)].some(
     (m) => !excused.some(([from, to]) => m.index >= from && m.index < to),
   );
