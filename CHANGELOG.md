@@ -7,7 +7,7 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ## [Unreleased]
 
-## [0.2.1] — 2026-12-04
+## [0.2.1] — 2026-12-05
 
 ### Added
 
