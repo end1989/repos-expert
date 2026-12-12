@@ -7,6 +7,18 @@ patch bumps are fixes and additive changes). Dates are npm publish dates (UTC).
 
 ## [Unreleased]
 
+### Changed
+
+- **The lockfile is refreshed, within the same 7-day cooldown Dependabot uses.** npm ignores
+  a published lockfile, so installs already resolved these newer versions. Now CI and the
+  release eval test them too. Runtime packages moved: `@anthropic-ai/sdk` 1.12.0 → 1.17.0
+  (with `@babel/runtime` under it), and, under the MCP SDK, `hono`, `@hono/node-server`,
+  `jose`, `pkce-challenge`, `express-rate-limit`, `ip-address` and `object-inspect`. Dependabot
+  only moves direct dependencies, so the release routine in AGENTS.md now includes this
+  refresh.
+- **The README says that the Claude Agent SDK is not open source.** repos-expert is MIT, but
+  the SDK that runs the doc-writing step is licensed under Anthropic's legal agreements.
+
 ## [0.2.1] — 2026-12-05
 
 ### Added

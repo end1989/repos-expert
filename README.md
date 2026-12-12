@@ -334,4 +334,6 @@ one repo before starting a large batch.
   vulnerability.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how the code is organised and what a change needs
   before it merges. [ARCHITECTURE.md](ARCHITECTURE.md) is the design tour.
-- MIT licensed.
+- MIT licensed. One dependency is not open source: the Claude Agent SDK
+  (`@anthropic-ai/claude-agent-sdk`), which runs the doc-writing step. Its licence makes its use
+  subject to [Anthropic's legal agreements](https://code.claude.com/docs/en/legal-and-compliance).
