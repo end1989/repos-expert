@@ -73,7 +73,14 @@ for changing it — for people and coding agents alike.
 
 ## Publishing
 
-On a clean checkout of `main`, run `npm run eval -- --trials 3` (it spends tokens, about
+First refresh the lockfile: `npm update --before <today − 7 days>`, the same cooldown
+Dependabot uses. Merge that as its own PR once `npm run check` and `npm run test:runtime`
+pass. npm ignores a published lockfile, so installs resolve fresh. Dependabot moves direct
+dependencies only, so without this refresh CI keeps testing older indirect ones. (Shipping
+the lockfile as `npm-shrinkwrap.json` does not fix this: npm 12 ignores it. See
+`docs/superpowers/specs/2026-12-11-socket-alerts-followup-design.md`.)
+
+Then, on a clean checkout of `main`, run `npm run eval -- --trials 3` (it spends tokens, about
 $0.60) and commit the `evals/released/<sha>.json` it writes: the release refuses to publish
 unless a release-grade result covers the commit it ships, with nothing the eval runs
 changed since but version numbers. Then move the `[Unreleased]` CHANGELOG entries under a
